@@ -2,6 +2,7 @@ import NpReconciliation from "@/components/admin/NpReconciliation";
 import PayazaReconciliation from "@/components/admin/PayazaReconciliation";
 import FlutterwaveReconciliation from "@/components/admin/FlutterwaveReconciliation";
 import BscReconciliation from "@/components/admin/BscReconciliation";
+import BoundlessPayReconciliation from "@/components/admin/BoundlessPayReconciliation";
 import { Scale } from "lucide-react";
 
 
@@ -18,6 +19,7 @@ const AdminReconciliation = () => {
         </p>
       </div>
 
+      <BoundlessPayReconciliation />
       <NpReconciliation />
       <PayazaReconciliation />
       <FlutterwaveReconciliation />

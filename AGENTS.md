@@ -2,3 +2,6 @@
 
 - Public commission settings use an explicit-column, read-only owner-executed view over the admin-only settings table, so creators can load eligibility configuration without gaining direct table access; preserve this boundary when extending settings.
 - First-prediction submissions use the dedicated quote-and-submit helper to fetch the selected option or binary side's current price before invoking place-bet; this avoids fixed-price rejections without weakening server validation.
+- BoundlessPay uses environment-scoped customer accounts, a separate sandbox ledger, and service-only atomic payment RPCs; simulated money must never touch real balances or transactions.
+- BoundlessPay provider switches are fail-closed, staff-only in sandbox, and gated by verified live setup; preserve legacy payment code and histories for rollback and old receiving addresses.
+- Treat payment timeouts as unknown, retain the original withdrawal payload and provider idempotency key, and refund only verified terminal failures; this prevents duplicate payouts and refunds.

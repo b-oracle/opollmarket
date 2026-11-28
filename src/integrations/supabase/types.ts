@@ -598,6 +598,330 @@ export type Database = {
         }
         Relationships: []
       }
+      boundlesspay_accounts: {
+        Row: {
+          created_at: string
+          customer_id: string | null
+          details: Json
+          environment: string
+          external_id: string
+          id: string
+          kind: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          customer_id?: string | null
+          details?: Json
+          environment: string
+          external_id: string
+          id?: string
+          kind: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string | null
+          details?: Json
+          environment?: string
+          external_id?: string
+          id?: string
+          kind?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boundlesspay_accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "my_profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      boundlesspay_config: {
+        Row: {
+          connection_verified: boolean
+          crypto_deposit: boolean
+          crypto_withdrawal: boolean
+          environment: string
+          fiat_deposit: boolean
+          fiat_withdrawal: boolean
+          id: boolean
+          sandbox_verified: boolean
+          updated_at: string
+          webhook_verified: boolean
+        }
+        Insert: {
+          connection_verified?: boolean
+          crypto_deposit?: boolean
+          crypto_withdrawal?: boolean
+          environment?: string
+          fiat_deposit?: boolean
+          fiat_withdrawal?: boolean
+          id?: boolean
+          sandbox_verified?: boolean
+          updated_at?: string
+          webhook_verified?: boolean
+        }
+        Update: {
+          connection_verified?: boolean
+          crypto_deposit?: boolean
+          crypto_withdrawal?: boolean
+          environment?: string
+          fiat_deposit?: boolean
+          fiat_withdrawal?: boolean
+          id?: boolean
+          sandbox_verified?: boolean
+          updated_at?: string
+          webhook_verified?: boolean
+        }
+        Relationships: []
+      }
+      boundlesspay_events: {
+        Row: {
+          amount_original: number
+          amount_usd: number
+          created_at: string
+          currency: string
+          environment: string
+          event_id: string
+          event_type: string
+          exchange_rate: number
+          id: string
+          resource_id: string
+          status: string
+          transaction_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_original: number
+          amount_usd: number
+          created_at?: string
+          currency: string
+          environment: string
+          event_id: string
+          event_type: string
+          exchange_rate: number
+          id?: string
+          resource_id: string
+          status?: string
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_original?: number
+          amount_usd?: number
+          created_at?: string
+          currency?: string
+          environment?: string
+          event_id?: string
+          event_type?: string
+          exchange_rate?: number
+          id?: string
+          resource_id?: string
+          status?: string
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boundlesspay_events_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "public_market_trades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_events_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "my_profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      boundlesspay_test_balances: {
+        Row: {
+          amount: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boundlesspay_test_balances_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "my_profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_test_balances_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_test_balances_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      boundlesspay_transfers: {
+        Row: {
+          amount_usd: number
+          created_at: string
+          environment: string
+          external_id: string | null
+          fee_usd: number
+          id: string
+          idempotency_key: string
+          kind: string
+          payout_amount: number
+          payout_rate: number
+          request_payload: Json
+          status: string
+          transaction_id: string | null
+          updated_at: string
+          user_id: string
+          withdrawal_request_id: string | null
+        }
+        Insert: {
+          amount_usd: number
+          created_at?: string
+          environment: string
+          external_id?: string | null
+          fee_usd?: number
+          id?: string
+          idempotency_key: string
+          kind: string
+          payout_amount: number
+          payout_rate: number
+          request_payload: Json
+          status?: string
+          transaction_id?: string | null
+          updated_at?: string
+          user_id: string
+          withdrawal_request_id?: string | null
+        }
+        Update: {
+          amount_usd?: number
+          created_at?: string
+          environment?: string
+          external_id?: string | null
+          fee_usd?: number
+          id?: string
+          idempotency_key?: string
+          kind?: string
+          payout_amount?: number
+          payout_rate?: number
+          request_payload?: Json
+          status?: string
+          transaction_id?: string | null
+          updated_at?: string
+          user_id?: string
+          withdrawal_request_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boundlesspay_transfers_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "public_market_trades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_transfers_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_transfers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "my_profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_transfers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_transfers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_transfers_withdrawal_request_id_fkey"
+            columns: ["withdrawal_request_id"]
+            isOneToOne: false
+            referencedRelation: "withdrawal_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bsc_deposit_addresses: {
         Row: {
           address: string
@@ -6012,6 +6336,47 @@ export type Database = {
         Returns: number
       }
       am_i_blocked: { Args: never; Returns: boolean }
+      boundlesspay_credit_deposit: {
+        Args: {
+          _amount_original: number
+          _amount_usd: number
+          _currency: string
+          _environment: string
+          _event_id: string
+          _event_type: string
+          _exchange_rate: number
+          _resource_id: string
+          _user_id: string
+        }
+        Returns: string
+      }
+      boundlesspay_finish_withdrawal: {
+        Args: { _external_id: string; _status: string; _transfer_id: string }
+        Returns: Json
+      }
+      boundlesspay_reserve_withdrawal: {
+        Args: {
+          _amount: number
+          _environment: string
+          _idempotency_key: string
+          _kind: string
+          _payout_amount: number
+          _payout_rate: number
+          _request_payload: Json
+          _user_id: string
+        }
+        Returns: Json
+      }
+      boundlesspay_set_config: {
+        Args: {
+          _crypto_deposit: boolean
+          _crypto_withdrawal: boolean
+          _environment: string
+          _fiat_deposit: boolean
+          _fiat_withdrawal: boolean
+        }
+        Returns: undefined
+      }
       bsc_user_24h_total_usd: { Args: { _user_id: string }; Returns: number }
       buy_update_market_prices: {
         Args: {

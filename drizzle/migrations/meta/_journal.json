@@ -29,6 +29,20 @@
       "when": 1792569525300,
       "tag": "0003_restore_public_creator_settings_access",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795851154864,
+      "tag": "0004_boundlesspay_accounts_and_test_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795851199166,
+      "tag": "0005_boundlesspay_atomic_payment_operations",
+      "breakpoints": true
     }
   ]
 }

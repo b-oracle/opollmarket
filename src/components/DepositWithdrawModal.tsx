@@ -6,6 +6,9 @@ import HoldToConfirmButton from "@/components/HoldToConfirmButton";
 import BottomSheet from "@/components/BottomSheet";
 import SecurityVerificationModal from "@/components/SecurityVerificationModal";
 import BscDepositPanel from "@/components/BscDepositPanel";
+import BoundlessPayDepositPanel from "@/components/BoundlessPayDepositPanel";
+import { useBoundlessPay } from "@/hooks/useBoundlessPay";
+import { invokeBoundlessPay } from "@/lib/boundlesspay";
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
@@ -100,11 +103,12 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
   const { balance, bonusBalance } = useUserBalance();
   const { isFeatureEnabled } = useFeatureToggles();
   const { data: commission } = useCommissionSettings();
+  const bp = useBoundlessPay();
   const MIN_AMOUNT = commission?.deposit_min_amount ?? 1;
   const MAX_AMOUNT = commission?.deposit_max_amount ?? 50000;
   const DEPOSIT_EXPIRY_MINUTES = commission?.deposit_expiry_minutes ?? 60;
-  const fiatEnabled = isFeatureEnabled("fiat_deposit_payaza");
-  const fiatWithdrawalEnabled = isFeatureEnabled("fiat_withdrawal");
+  const fiatEnabled = bp.fiatDeposit || isFeatureEnabled("fiat_deposit_payaza");
+  const fiatWithdrawalEnabled = bp.fiatWithdrawal || isFeatureEnabled("fiat_withdrawal");
 
   // Fetch KYC status for withdrawal gate
   const { data: kycStatus = "none" } = useQuery({
@@ -144,6 +148,8 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
   const [walletAddress, setWalletAddress] = useState("");
   const [selectedCrypto, setSelectedCrypto] = useState("usdtbsc");
   const [step, setStep] = useState<FlowStep>("input");
+  const [withdrawalPending, setWithdrawalPending] = useState(false);
+  const withdrawalKeyRef = useRef<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [paymentInfo, setPaymentInfo] = useState<PaymentInfo | null>(null);
   const [copied, setCopied] = useState(false);
@@ -172,8 +178,9 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
 
   // Fetch Nigerian banks from Flutterwave
   const { data: bankList = [] } = useQuery({
-    queryKey: ["nigerian-banks"],
+    queryKey: ["nigerian-banks", bp.fiatWithdrawal, bp.config?.environment],
     queryFn: async () => {
+      if (bp.fiatWithdrawal) return (await invokeBoundlessPay("boundlesspay-withdraw", { action: "banks" })).banks as { code: string; name: string }[];
       const { data, error } = await supabase.functions.invoke("get-banks");
       if (error || !data?.banks) return [];
       return data.banks as { code: string; name: string }[];
@@ -206,6 +213,8 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
       setSelectedCrypto("usdtbsc");
       setStep("input");
       setErrorMsg("");
+      setWithdrawalPending(false);
+      withdrawalKeyRef.current = null;
       setPaymentInfo(null);
       setCopied(false);
       setPartialInfo(null);
@@ -249,9 +258,9 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
       setAccountNameResolveFailed(false);
 
       try {
-        const { data, error } = await supabase.functions.invoke("verify-bank-account", {
-          body: { bank_code: bankCode, account_number: accountNumber },
-        });
+        const { data, error } = bp.fiatWithdrawal
+          ? { data: await invokeBoundlessPay("boundlesspay-withdraw", { action: "resolve", bank_code: bankCode, account_number: accountNumber }), error: null }
+          : await supabase.functions.invoke("verify-bank-account", { body: { bank_code: bankCode, account_number: accountNumber } });
 
         if (cancelled) return;
 
@@ -289,7 +298,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
       cancelled = true;
       clearTimeout(debounce);
     };
-  }, [accountNumber, bankCode, withdrawMethod]);
+  }, [accountNumber, bankCode, withdrawMethod, bp.fiatWithdrawal]);
 
 
   useEffect(() => {
@@ -459,8 +468,8 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
   const effectiveMin = isDeposit ? MIN_AMOUNT : (withdrawSettings?.minAmount ?? 5);
   const isValid = numAmount >= effectiveMin && numAmount <= Math.min(MAX_AMOUNT, maxAvailable);
   const isWithdrawValid = isValid && (withdrawMethod === "fiat"
-    ? accountNumber.trim().length >= 10 && accountName.trim().length >= 2
-    : walletAddress.trim().length >= 10);
+    ? accountNumber.trim().length >= 10 && accountName.trim().length >= 2 && (!bp.fiatWithdrawal || accountNameResolved)
+    : bp.cryptoWithdrawal ? /^0x[0-9a-fA-F]{40}$/.test(walletAddress.trim()) : walletAddress.trim().length >= 10);
 
   const handleAmountChange = (val: string) => {
     const cleaned = val.replace(/[^0-9.]/g, "");
@@ -633,6 +642,19 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
     setStep("executing");
     setErrorMsg("");
     try {
+      if ((withdrawMethod === "fiat" && bp.fiatWithdrawal) || (withdrawMethod === "crypto" && bp.cryptoWithdrawal)) {
+        const key = withdrawalKeyRef.current ?? crypto.randomUUID();
+        withdrawalKeyRef.current = key;
+        const result = await invokeBoundlessPay("boundlesspay-withdraw", { action: "withdraw", kind: withdrawMethod === "fiat" ? "fiat" : "crypto", amount: numAmount, idempotency_key: key,
+          ...(withdrawMethod === "fiat" ? { bank_code: bankCode, account_number: accountNumber.trim() } : { wallet_address: walletAddress.trim() }) });
+        if (!result.success) throw new Error("Withdrawal failed; reserved funds have been returned.");
+        setWithdrawalPending(result.pending === true);
+        setNgnPayoutRate(result.payout_rate ?? null);
+        queryClient.invalidateQueries({ queryKey: ["balance"] });
+        queryClient.invalidateQueries({ queryKey: ["eligible_withdrawal"] });
+        setStep("success");
+        return;
+      }
       // Determine which withdrawal path to take
       if (withdrawMethod === "fiat") {
         // Single unified NGN withdrawal function handles provider fallback server-side
@@ -690,7 +712,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
       setErrorMsg(err.message || "Something went wrong");
       setStep("error");
     }
-  }, [numAmount, walletAddress, selectedCrypto, queryClient, withdrawMethod, bankCode, accountNumber, accountName, payoutProvider]);
+  }, [numAmount, walletAddress, selectedCrypto, queryClient, withdrawMethod, bankCode, accountNumber, accountName, payoutProvider, bp.fiatWithdrawal, bp.cryptoWithdrawal]);
 
   const handleWithdraw = useCallback(async () => {
     // Check if user has security requirements
@@ -835,7 +857,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
                           }`}
                         >
                           <Coins className="w-3.5 h-3.5" />
-                          Direct BSC
+                          {bp.cryptoDeposit ? "USDT (BEP20)" : "Direct BSC"}
                         </button>
                         <button
                           onClick={() => setPaymentMethod("fiat")}
@@ -852,10 +874,11 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
                     )}
 
                     {isDeposit && paymentMethod === "bsc_direct" && (
-                      <BscDepositPanel />
+                      bp.cryptoDeposit ? <BoundlessPayDepositPanel kind="crypto_address" /> : <BscDepositPanel />
                     )}
+                    {isDeposit && paymentMethod === "fiat" && bp.fiatDeposit && <BoundlessPayDepositPanel kind="naira_va" />}
 
-                    {!(isDeposit && paymentMethod === "bsc_direct") && <>
+                    {!(isDeposit && (paymentMethod === "bsc_direct" || (paymentMethod === "fiat" && bp.fiatDeposit))) && <>
                     {/* KYC gate for withdrawals */}
                     {!isDeposit && (kycStatus === "none" || kycStatus === "pending" || kycStatus === "rejected") && (
                       <div className="rounded-xl p-4 border border-amber-500/30 bg-amber-500/5 mb-5 space-y-3">
@@ -1074,7 +1097,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
                         className="w-full bg-muted/50 border border-border rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all appearance-none"
                         style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2360a5fa' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")", backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center" }}
                       >
-                        {CRYPTO_GROUPS.map((group) => (
+                        {(bp.cryptoWithdrawal && !isDeposit ? [{ label: "Stablecoins", options: [{ value: "usdtbsc", label: "USDT (BEP20)" }] }] : CRYPTO_GROUPS).map((group) => (
                           <optgroup key={group.label} label={group.label}>
                             {group.options.map((c) => (
                               <option key={c.value} value={c.value}>
@@ -1185,7 +1208,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
                             <input
                               type="text"
                               value={accountName}
-                              readOnly={accountNameLoading}
+                              readOnly={accountNameLoading || bp.fiatWithdrawal}
                               onChange={(e) => {
                                 setAccountName(e.target.value);
                                 setAccountNameResolved(false);
@@ -1790,7 +1813,8 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
                     <p className="text-sm text-muted-foreground text-center mb-4">
                       {isDeposit
                         ? `$${numAmount.toFixed(2)} has been credited to your platform balance.`
-                        : `$${numAmount.toFixed(2)} has been sent to your wallet. It may take a few minutes to arrive.`}
+                        : withdrawalPending ? `Your $${numAmount.toFixed(2)} withdrawal is awaiting confirmation. Do not submit it again.`
+                        : `$${numAmount.toFixed(2)} has been sent to your ${withdrawMethod === "fiat" ? "bank account" : "wallet"}. It may take a few minutes to arrive.`}
                     </p>
                     <button
                       onClick={handleClose}

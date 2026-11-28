@@ -14,6 +14,7 @@ import { useFeatureToggles } from "@/hooks/useFeatureToggles";
 import { logAuditEvent } from "@/lib/auditLog";
 import { resetOnboarding, hasCompletedOnboarding } from "@/hooks/useFirstRun";
 import { FcmTestDiagnostics, CallTestDiagnostics, RecentDeliveryLogs } from "@/components/admin/FcmDiagnosticsPanel";
+import BoundlessPaySettings from "@/components/admin/BoundlessPaySettings";
 
 const ALL_ASSETS = [
   { symbol: "BTC", label: "Bitcoin" },
@@ -681,6 +682,7 @@ const AdminSettings = () => {
 
       {/* ─── Feature Toggles (always visible) ─── */}
       <FeatureTogglesCard />
+      <BoundlessPaySettings />
 
       {/* ─── FCM Push Diagnostics (super admin, always visible) ─── */}
       {isSuperAdmin && (
