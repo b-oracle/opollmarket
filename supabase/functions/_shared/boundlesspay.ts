@@ -88,6 +88,7 @@ export async function boundlesspay(path: string, environment: string, body?: unk
       INSUFFICIENT_BALANCE: "The BoundlessPay payment balance is insufficient.",
       SIGNATURE_INVALID: "BoundlessPay rejected the request signature. Update the request signing secret.",
       REPLAY_DETECTED: "BoundlessPay rejected a repeated request. Please retry.",
+      COMPLIANCE_BLOCKED: "Your Naira account needs BoundlessPay identity verification first. Please try again after it is approved.",
       ENVIRONMENT_MISMATCH: "BoundlessPay credentials do not match the selected payment environment.",
     };
     throw new PaymentError(messages[data?.code] ?? "BoundlessPay could not complete this request. Review its payment dashboard.", response.status === 401 || response.status === 403 ? 503 : 502);
