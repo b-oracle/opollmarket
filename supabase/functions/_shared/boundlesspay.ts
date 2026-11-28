@@ -43,6 +43,11 @@ export function requireFlow(c: Awaited<ReturnType<typeof config>>, flow: "crypto
   if (c.environment === "sandbox" && !staff) throw new PaymentError("Test payments are available to staff only", 403);
   if (c.environment === "live" && !(c.connection_verified && c.webhook_verified && c.sandbox_verified)) throw new PaymentError("Live BoundlessPay payments are not ready", 409);
 }
+async function signRequest(secret: string, payload: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  return Array.from(new Uint8Array(sig), b => b.toString(16).padStart(2, "0")).join("");
+}
 export async function boundlesspay(path: string, environment: string, body?: unknown, idempotencyKey?: string): Promise<any> {
   const key = Deno.env.get("BOUNDLESSPAY_API_KEY");
   if (!key) throw new PaymentError("BoundlessPay credentials are not configured", 503);
@@ -54,8 +59,18 @@ export async function boundlesspay(path: string, environment: string, body?: unk
     if (!idempotencyKey) throw new PaymentError("Payment reference required");
     headers["Idempotency-Key"] = idempotencyKey;
   }
+  const method = body === undefined ? "GET" : "POST";
+  const rawBody = body === undefined ? "" : JSON.stringify(body);
+  const signingSecret = Deno.env.get("BOUNDLESSPAY_SIGNING_SECRET");
+  if (!signingSecret) throw new PaymentError("BoundlessPay request signing secret is not configured", 503);
+  // BoundlessPay requires every call to be signed: HMAC-SHA256 over "timestamp.nonce.METHOD./v1path.rawBody".
+  const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  const nonce = crypto.randomUUID();
+  headers["X-BP-Timestamp"] = timestamp;
+  headers["X-BP-Nonce"] = nonce;
+  headers["X-BP-Signature"] = await signRequest(signingSecret, `${timestamp}.${nonce}.${method}./v1${path.split("?")[0]}.${rawBody}`);
   const response = await fetch(`https://business.boundlesspay.com/api/public/v1${path}`, {
-    method: body === undefined ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000),
+    method, headers, body: body === undefined ? undefined : rawBody, signal: AbortSignal.timeout(20000),
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
@@ -68,6 +83,8 @@ export async function boundlesspay(path: string, environment: string, body?: unk
       business_pending_review: "BoundlessPay is still reviewing the business account.",
       IP_NOT_ALLOWED: "BoundlessPay requires the payment service IP to be allowed.",
       INSUFFICIENT_BALANCE: "The BoundlessPay payment balance is insufficient.",
+      SIGNATURE_INVALID: "BoundlessPay rejected the request signature. Update the request signing secret.",
+      REPLAY_DETECTED: "BoundlessPay rejected a repeated request. Please retry.",
       ENVIRONMENT_MISMATCH: "BoundlessPay credentials do not match the selected payment environment.",
     };
     throw new PaymentError(messages[data?.code] ?? "BoundlessPay could not complete this request. Review its payment dashboard.", response.status === 401 || response.status === 403 ? 503 : 502);
