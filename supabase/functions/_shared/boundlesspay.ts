@@ -49,8 +49,11 @@ async function signRequest(secret: string, payload: string) {
   return Array.from(new Uint8Array(sig), b => b.toString(16).padStart(2, "0")).join("");
 }
 export async function boundlesspay(path: string, environment: string, body?: unknown, idempotencyKey?: string): Promise<any> {
-  const key = Deno.env.get("BOUNDLESSPAY_API_KEY");
-  if (!key) throw new PaymentError("BoundlessPay credentials are not configured", 503);
+  // Accept either "keyId:keySecret" in BOUNDLESSPAY_API_KEY, or the Key ID there plus BOUNDLESSPAY_KEY_SECRET.
+  const rawKey = (Deno.env.get("BOUNDLESSPAY_API_KEY") ?? "").trim().replace(/^Bearer\s+/i, "");
+  const keySecret = (Deno.env.get("BOUNDLESSPAY_KEY_SECRET") ?? "").trim();
+  const key = rawKey.includes(":") ? rawKey : (rawKey && keySecret ? `${rawKey}:${keySecret}` : "");
+  if (!key) throw new PaymentError(rawKey ? "BoundlessPay Key secret is missing. Save the Key secret for this key." : "BoundlessPay credentials are not configured", 503);
   // Never expose any information derived from credentials.
   const expectedPrefix = environment === "live" ? "bp_live_" : "bp_test_";
   if (!key.startsWith(expectedPrefix)) throw new PaymentError("BoundlessPay credentials do not match the selected payment environment", 409);
@@ -61,7 +64,7 @@ export async function boundlesspay(path: string, environment: string, body?: unk
   }
   const method = body === undefined ? "GET" : "POST";
   const rawBody = body === undefined ? "" : JSON.stringify(body);
-  const signingSecret = Deno.env.get("BOUNDLESSPAY_SIGNING_SECRET");
+  const signingSecret = Deno.env.get("BOUNDLESSPAY_SIGNING_SECRET")?.trim();
   if (!signingSecret) throw new PaymentError("BoundlessPay request signing secret is not configured", 503);
   // BoundlessPay requires every call to be signed: HMAC-SHA256 over "timestamp.nonce.METHOD./v1path.rawBody".
   const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
