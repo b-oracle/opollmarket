@@ -91,7 +91,12 @@ export async function boundlesspay(path: string, environment: string, body?: unk
       COMPLIANCE_BLOCKED: "Your Naira account needs BoundlessPay identity verification first. Please try again after it is approved.",
       ENVIRONMENT_MISMATCH: "BoundlessPay credentials do not match the selected payment environment.",
     };
-    throw new PaymentError(messages[data?.code] ?? "BoundlessPay could not complete this request. Review its payment dashboard.", response.status === 401 || response.status === 403 ? 503 : 502);
+    const providerText = String(data?.message ?? data?.error?.message ?? "").toLowerCase();
+    let specific: string | undefined;
+    if (providerText.includes("bank accounts are issued only after")) specific = "Naira bank transfer deposits are temporarily unavailable while our payment partner completes business verification. Please use USDT for now.";
+    else if (providerText.includes("bpaytag")) specific = "BpayTag deposits are temporarily unavailable while our payment partner completes business verification.";
+    else if (providerText.includes("verified business") || providerText.includes("identity check")) specific = "This payment option is temporarily unavailable while our payment partner completes business verification.";
+    throw new PaymentError(messages[data?.code] ?? specific ?? "BoundlessPay could not complete this request. Review its payment dashboard.", response.status === 401 || response.status === 403 ? 503 : 502);
   }
   return data;
 }
