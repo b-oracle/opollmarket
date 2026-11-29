@@ -3908,6 +3908,45 @@ export type Database = {
         }
         Relationships: []
       }
+      signup_tickets: {
+        Row: {
+          country: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          ip: string | null
+          source: string
+          token_hash: string
+          used_at: string | null
+          used_by: string | null
+          used_email: string | null
+        }
+        Insert: {
+          country?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          ip?: string | null
+          source?: string
+          token_hash: string
+          used_at?: string | null
+          used_by?: string | null
+          used_email?: string | null
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          ip?: string | null
+          source?: string
+          token_hash?: string
+          used_at?: string | null
+          used_by?: string | null
+          used_email?: string | null
+        }
+        Relationships: []
+      }
       social_ads: {
         Row: {
           amount: number

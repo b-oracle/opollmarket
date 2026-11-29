@@ -127,6 +127,13 @@
       "when": 1795968348084,
       "tag": "0017_lock_promotions_quick_trade_profile_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795971584876,
+      "tag": "0018_close_signup_and_kyc_loopholes",
+      "breakpoints": true
     }
   ]
 }
