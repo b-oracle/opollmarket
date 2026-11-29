@@ -64,6 +64,13 @@
       "when": 1795944302172,
       "tag": "0008_boundlesspay_owner_override",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795945019734,
+      "tag": "0009_boundlesspay_checkouts",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { z } from "npm:zod@3";
 import { adminClient, boundlesspay, config, corsHeaders, json, paymentError, PaymentError } from "../_shared/boundlesspay.ts";
 import { verifyBoundlessPaySignature } from "../_shared/boundlesspayPolicy.ts";
-import { processDepositEvent } from "../_shared/boundlesspayDeposits.ts";
+import { processCheckoutEvent, processDepositEvent } from "../_shared/boundlesspayDeposits.ts";
 import { confirmedWebhookEnvironment } from "../_shared/boundlesspayVerification.ts";
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -34,7 +34,16 @@ Deno.serve(async req => {
       result = "processed";
       message = "Signed delivery confirmed; deposit processing completed";
       response = json(processed);
+    } else if (["checkout_session.paid", "checkout_session.overpaid"].includes(event.type)) {
+      const processed = await processCheckoutEvent(admin, event);
+      result = "processed";
+      message = "Signed delivery confirmed; checkout processing completed";
+      response = json(processed);
     } else {
+      if (typeof event.type === "string" && event.type.startsWith("checkout_session.") && typeof event.resource_id === "string") {
+        const status = event.type.slice("checkout_session.".length);
+        await admin.from("boundlesspay_checkouts").update({ status, updated_at: new Date().toISOString() }).eq("environment", environment).eq("session_id", event.resource_id).neq("status", "paid");
+      }
       result = "received";
       message = "Signed delivery confirmed; no deposit action required";
       response = json({ received: true, ignored: true });

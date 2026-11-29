@@ -8,3 +8,5 @@
 - Payment connection checks persist only connectivity for the checked environment; webhook delivery and sandbox-flow verification require independent evidence, preventing untested live activation.
 - Webhook delivery logs store only safe metadata with admin-only reads and service-only writes; verification requires both a valid signature and a provider-confirmed event in the selected environment, independently of deposit processing.
 - Webhook test requests are admin-only and validate the fixed provider endpoint's domain and environment; request acceptance never changes verification flags.- The final BoundlessPay live gate may be cleared only by the super-admin owner-override RPC, which requires verified connection and webhook and records actor and time; never set the flag elsewhere.
+
+- Deposits use one-time BoundlessPay checkout sessions (crypto USDT; bank_transfer temporary Naira account) recorded in boundlesspay_checkouts; webhook credits only after re-fetching the session and matching our stored reference, so amounts cannot be spoofed.

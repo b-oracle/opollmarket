@@ -1,0 +1,5 @@
+CREATE TABLE public.boundlesspay_checkouts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.profiles(id),environment text NOT NULL CHECK(environment IN ('sandbox','live')),method text NOT NULL CHECK(method IN ('crypto','bank_transfer')),session_id text NOT NULL,reference text NOT NULL,amount numeric NOT NULL CHECK(amount>0),currency text NOT NULL,details jsonb NOT NULL DEFAULT '{}',status text NOT NULL DEFAULT 'awaiting_payment',expires_at timestamptz,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),UNIQUE(environment,session_id),UNIQUE(reference));
+CREATE INDEX boundlesspay_checkouts_user_idx ON public.boundlesspay_checkouts(user_id,created_at DESC);
+GRANT SELECT ON public.boundlesspay_checkouts TO authenticated; GRANT ALL ON public.boundlesspay_checkouts TO service_role;
+ALTER TABLE public.boundlesspay_checkouts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Read own checkouts" ON public.boundlesspay_checkouts FOR SELECT TO authenticated USING(user_id=auth.uid() OR public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'super_admin'));

@@ -58,15 +58,52 @@ export async function processDepositEvent(admin: ReturnType<typeof adminClient>,
     currency = "NGN";
     userId = account.user_id;
   }
+  return await checkAndCredit(admin, c.environment, event.id, event.type, resource, userId, amount, original, currency, rate);
+}
+
+async function checkAndCredit(admin: ReturnType<typeof adminClient>, environment: string, eventId: string, eventType: string, resource: string, userId: string, amount: number, original: number, currency: string, rate: number, skipMin = false) {
   const { data: settings, error: limitsError } = await admin.from("commission_settings").select("deposit_min_amount,deposit_max_amount,kyc_tier1_daily_limit,kyc_tier2_daily_limit").limit(1).single();
   const { data: profile, error: profileError } = await admin.from("profiles").select("kyc_status,is_blocked").eq("id", userId).single();
   if (limitsError || profileError || !settings || !profile) throw new PaymentError("Deposit checks unavailable", 503);
-  if (profile.is_blocked || !["tier1", "tier2"].includes(profile.kyc_status) || amount < Number(settings.deposit_min_amount ?? 1) || amount > Number(settings.deposit_max_amount ?? 50000)) throw new PaymentError("Deposit requires staff review; funds have not been credited", 409);
-  const { data: rows, error: totalError } = await admin.from("boundlesspay_events").select("amount_usd,resource_id").eq("user_id", userId).eq("environment", c.environment).gte("created_at", new Date(Date.now() - 86400000).toISOString());
+  if (profile.is_blocked || !["tier1", "tier2"].includes(profile.kyc_status) || (!skipMin && amount < Number(settings.deposit_min_amount ?? 1)) || amount > Number(settings.deposit_max_amount ?? 50000)) throw new PaymentError("Deposit requires staff review; funds have not been credited", 409);
+  const { data: rows, error: totalError } = await admin.from("boundlesspay_events").select("amount_usd,resource_id").eq("user_id", userId).eq("environment", environment).gte("created_at", new Date(Date.now() - 86400000).toISOString());
   if (totalError) throw totalError;
   const total = (rows ?? []).filter(row => row.resource_id !== resource).reduce((sum, row) => sum + Number(row.amount_usd), 0);
   if (total + amount > Number(profile.kyc_status === "tier2" ? settings.kyc_tier2_daily_limit : settings.kyc_tier1_daily_limit)) throw new PaymentError("Deposit daily limit requires staff review", 409);
-  const { data: id, error } = await admin.rpc("boundlesspay_credit_deposit", { _environment: c.environment, _event_id: event.id, _resource_id: resource, _event_type: event.type, _user_id: userId, _amount_usd: amount, _amount_original: original, _currency: currency, _exchange_rate: rate });
+  const { data: id, error } = await admin.rpc("boundlesspay_credit_deposit", { _environment: environment, _event_id: eventId, _resource_id: resource, _event_type: eventType, _user_id: userId, _amount_usd: amount, _amount_original: original, _currency: currency, _exchange_rate: rate });
   if (error) throw error;
-  return { credited: true, id, environment: c.environment };
+  return { credited: true, id, environment: environment };
+}
+
+// Checkout sessions: re-fetch the session from BoundlessPay and match it to the one we issued before crediting.
+export async function processCheckoutEvent(admin: ReturnType<typeof adminClient>, event: Record<string, any>) {
+  const c = await config(admin);
+  if (typeof event.resource_id !== "string") throw new PaymentError("Missing checkout evidence", 502);
+  const session = await boundlesspay(`/checkout-sessions/${encodeURIComponent(event.resource_id)}`, c.environment);
+  const { data: row, error } = await admin.from("boundlesspay_checkouts").select("*").eq("environment", c.environment).eq("session_id", event.resource_id).single();
+  if (error || !row) throw new PaymentError("Checkout not recognised", 409);
+  if (session.id !== row.session_id || session.reference !== row.reference || session.method !== row.method) throw new PaymentError("Checkout identity mismatch", 409);
+  if (session.status !== "paid" || decimalAmount(session.amount_outstanding ?? "0") > 0) throw new PaymentError("Checkout has not been fully paid", 409);
+  let amount: number, original: number, rate: number, currency: string;
+  const resource = `checkout:${row.session_id}`;
+  if (row.method === "crypto") {
+    // Credit the requested amount; the BoundlessPay fee is paid on top by the customer.
+    amount = Number(row.amount); original = amount; rate = 1; currency = "USDT";
+  } else {
+    original = Number(row.amount);
+    const { data: previous } = await admin.from("boundlesspay_events").select("amount_usd,exchange_rate").eq("environment", c.environment).eq("resource_id", resource).maybeSingle();
+    if (previous) { amount = Number(previous.amount_usd); rate = Number(previous.exchange_rate); }
+    else {
+      const quote = await boundlesspay("/rates/USD-NGN", c.environment);
+      if (quote.base_currency !== "USD" || quote.quote_currency !== "NGN") throw new PaymentError("Naira conversion rate unavailable", 503);
+      const { data: st, error: se } = await admin.from("commission_settings").select("naira_rate_markup").limit(1).single();
+      if (se) throw se;
+      rate = decimalAmount(quote.rate) * (1 + Number(st?.naira_rate_markup ?? 0) / 100);
+      amount = Math.floor(original / rate * 100) / 100;
+    }
+    currency = "NGN";
+  }
+  const result = await checkAndCredit(admin, c.environment, event.id, event.type, resource, row.user_id, amount, original, currency, rate);
+  await admin.from("boundlesspay_checkouts").update({ status: "paid", updated_at: new Date().toISOString() }).eq("id", row.id);
+  return result;
 }

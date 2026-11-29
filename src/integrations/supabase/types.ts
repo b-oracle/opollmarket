@@ -659,6 +659,76 @@ export type Database = {
           },
         ]
       }
+      boundlesspay_checkouts: {
+        Row: {
+          amount: number
+          created_at: string
+          currency: string
+          details: Json
+          environment: string
+          expires_at: string | null
+          id: string
+          method: string
+          reference: string
+          session_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          currency: string
+          details?: Json
+          environment: string
+          expires_at?: string | null
+          id?: string
+          method: string
+          reference: string
+          session_id: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          currency?: string
+          details?: Json
+          environment?: string
+          expires_at?: string | null
+          id?: string
+          method?: string
+          reference?: string
+          session_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boundlesspay_checkouts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "my_profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_checkouts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boundlesspay_checkouts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       boundlesspay_config: {
         Row: {
           connection_verified: boolean
