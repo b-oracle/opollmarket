@@ -99,6 +99,20 @@
       "when": 1795962579343,
       "tag": "0013_protect_scheduler_secret_and_email_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795963359286,
+      "tag": "0014_selected_security_access_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795963574416,
+      "tag": "0015_verify_selected_security_controls",
+      "breakpoints": true
     }
   ]
 }

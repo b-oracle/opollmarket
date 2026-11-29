@@ -1,3 +1,4 @@
+import { safeTwitterRedirect } from "../_shared/selectedSecurityPolicy.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { getErrorMessage } from "../_shared/errors.ts";
 
@@ -61,7 +62,7 @@ Deno.serve(async (req) => {
 
     let body: any = {};
     try { body = await req.json(); } catch {}
-    const redirectUrl = body.redirect_url || "https://opoll.org/profile";
+    const redirectUrl = safeTwitterRedirect(body.redirect_url);
 
     // Generate PKCE
     const { verifier, challenge } = await generatePKCE();

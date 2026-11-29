@@ -1,8 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 
 const BUCKET = "space-recordings";
-// 7 days — max allowed for signed URLs
-const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
+// Short-lived playback links; deletion removes the underlying object.
+const SIGNED_URL_TTL_SECONDS = 60 * 15;
 
 /**
  * Extract the storage path inside the `space-recordings` bucket from any of:

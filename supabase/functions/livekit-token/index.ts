@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { AccessToken, RoomServiceClient } from "npm:livekit-server-sdk@2.15.0";
 import { getErrorMessage } from "../_shared/errors.ts";
+import { privateSpaceAdmission } from "../_shared/selectedSecurityPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -187,13 +188,13 @@ Deno.serve(async (req) => {
     }
 
 
-    if (space.is_private && !isHost && !isCoHost && !action) {
+    if (!privateSpaceAdmission(space.is_private, hasModPowers, false)) {
       const { count } = await supabaseAdmin
         .from("space_invites")
         .select("id", { count: "exact", head: true })
         .eq("space_id", space_id)
         .eq("invitee_id", userId);
-      if (!count || count === 0) {
+      if (!privateSpaceAdmission(space.is_private, hasModPowers, !!count)) {
         return new Response(
           JSON.stringify({ error: "This is a private Space. You need an invite to join." }),
           { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -528,6 +529,11 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action && action !== "join") {
+      return new Response(JSON.stringify({ error: "Unknown or incomplete action" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     // --- Default: JOIN ---
     const { data: profile } = await supabaseAdmin
       .from("profiles")

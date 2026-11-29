@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Resolve 30 selected security findings, retain the intentionally public how-to gallery, and update only their scanner statuses; regression tests and signed recording deletion passed.
+- [ ] Resolve the two partner account-creation findings — awaiting approval to require email confirmation before issuing sign-in tokens.
 - [x] Close direct withdrawal injection and prevent refunds/approval without debit evidence.
 - [x] Block the requested signup email domains server-side and test enforcement.
 - [x] Delete nine matching accounts and linked records; verify no matched accounts, fraudulent balance or withdrawals, or owned uploads remain. External provider and infrastructure logs are outside app cleanup.

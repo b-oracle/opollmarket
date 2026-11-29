@@ -1,3 +1,4 @@
+import { csvCell, spreadsheetText } from "@/lib/spreadsheetSafety";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
@@ -591,7 +592,7 @@ const AdminMarkets = () => {
 
   const resolvedMarkets = useMemo(() => markets.filter(m => m.status === "resolved"), [markets]);
 
-  const escCsv = (val: string) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const escCsv = csvCell;
   // Escape user-controlled strings before injecting into HTML (PDF/Excel exports).
   // Prevents stored XSS via malicious market titles/categories/etc.
   const escHtml = (val: unknown) =>
@@ -624,7 +625,7 @@ const AdminMarkets = () => {
 
   const handleExportExcel = () => {
     const tableRows = resolvedMarkets.map(exportColumns);
-    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table><tr>${HEADERS.map(h => `<th>${escHtml(h)}</th>`).join("")}</tr>${tableRows.map(r => `<tr>${r.map(c => `<td>${escHtml(c)}</td>`).join("")}</tr>`).join("")}</table></body></html>`;
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table><tr>${HEADERS.map(h => `<th>${escHtml(h)}</th>`).join("")}</tr>${tableRows.map(r => `<tr>${r.map(c => `<td>${escHtml(spreadsheetText(c))}</td>`).join("")}</tr>`).join("")}</table></body></html>`;
     downloadBlob(new Blob([html], { type: "application/vnd.ms-excel" }), "resolved_markets.xls");
   };
 
@@ -632,7 +633,7 @@ const AdminMarkets = () => {
     const tableRows = resolvedMarkets.map(exportColumns);
     const w = window.open("", "_blank");
     if (!w) { toast.error("Popup blocked"); return; }
-    w.document.write(`<!DOCTYPE html><html><head><title>Resolved Markets</title><style>body{font-family:Arial,sans-serif;padding:20px}table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}th{background:#f5f5f5;font-weight:600}h1{font-size:16px;margin-bottom:12px}a{color:#2563eb}</style></head><body><h1>Pollmarket — Resolved Markets (${resolvedMarkets.length})</h1><table><tr>${HEADERS.map(h => `<th>${escHtml(h)}</th>`).join("")}</tr>${tableRows.map(r => `<tr>${r.map((c, i) => i === 7 && c ? `<td><a href="${escHtml(c)}">${escHtml(String(c).slice(0, 30))}…</a></td>` : `<td>${escHtml(c)}</td>`).join("")}</tr>`).join("")}</table><script>setTimeout(()=>window.print(),300)</script></body></html>`);
+    w.document.write(`<!DOCTYPE html><html><head><title>Resolved Markets</title><style>body{font-family:Arial,sans-serif;padding:20px}table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}th{background:#f5f5f5;font-weight:600}h1{font-size:16px;margin-bottom:12px}a{color:#2563eb}</style></head><body><h1>Pollmarket — Resolved Markets (${resolvedMarkets.length})</h1><table><tr>${HEADERS.map(h => `<th>${escHtml(h)}</th>`).join("")}</tr>${tableRows.map(r => `<tr>${r.map((c, i) => i === 7 && c ? `<td><a href="${escHtml(c)}">${escHtml(String(c).slice(0, 30))}…</a></td>` : `<td>${escHtml(spreadsheetText(c))}</td>`).join("")}</tr>`).join("")}</table><script>setTimeout(()=>window.print(),300)</script></body></html>`);
     w.document.close();
   };
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 text-primary animate-spin" /></div>;

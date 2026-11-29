@@ -27,15 +27,15 @@ Deno.serve(async (req) => {
     );
 
     const token = authHeader.replace("Bearer ", "");
-    const { data: claims, error: claimsErr } = await supabase.auth.getClaims(token);
-    if (claimsErr || !claims?.claims?.sub) {
+    const { data: authData, error: claimsErr } = await supabase.auth.getUser(token);
+    if (claimsErr || !authData.user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const userId = claims.claims.sub as string;
+    const userId = authData.user.id;
     const body = await req.json();
     const { kyc_submission_id, screen_width, screen_height, device_pixel_ratio, platform, language, timezone } = body;
 
@@ -61,6 +61,11 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+    const { data: submission, error: submissionError } = await adminClient
+      .from("kyc_submissions").select("id").eq("id", kyc_submission_id).eq("user_id", userId).maybeSingle();
+    if (submissionError || !submission) return new Response(JSON.stringify({ error: "Submission not found" }), {
+      status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
     const { error: insertErr } = await adminClient.from("kyc_device_logs").insert({
       kyc_submission_id,
       user_id: userId,

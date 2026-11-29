@@ -1,3 +1,4 @@
+import { supportedCrypto, supportedForex } from "../_shared/selectedSecurityPolicy.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -186,6 +187,13 @@ Deno.serve(async (req) => {
     }
 
     const normalizedAsset = asset.toUpperCase();
+    const forexRequest = isForex || normalizedAsset.includes("/");
+    if ((forexRequest && !supportedForex.has(normalizedAsset)) ||
+        (!forexRequest && body?.type === "crypto" && !supportedCrypto.has(normalizedAsset))) {
+      return new Response(JSON.stringify({ error: "Unsupported asset" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // ── FOREX HANDLING ──
     if (isForex || normalizedAsset.includes("/")) {

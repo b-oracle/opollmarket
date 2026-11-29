@@ -1,3 +1,4 @@
+import { authorizeScheduledTask } from "../_shared/scheduledAuth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { getErrorMessage } from "../_shared/errors.ts";
 
@@ -35,37 +36,22 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  const denied = await authorizeScheduledTask(req, "import-polymarkets", corsHeaders);
+  if (denied) return denied;
+
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
-    // Check if called manually with auth (optional)
-    const authHeader = req.headers.get("Authorization");
     let manualPresetId: string | null = null;
+    const bearer = req.headers.get("Authorization")?.replace(/^Bearer /, "");
     let callingUserId: string | null = null;
-    if (authHeader) {
-      const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!, {
-        global: { headers: { Authorization: authHeader } },
-      });
-      const { data: { user } } = await userClient.auth.getUser();
-      if (user) {
-        const { data: isSA } = await adminClient.rpc("has_role", { _user_id: user.id, _role: "super_admin" });
-        const { data: isAdmin } = await adminClient.rpc("has_role", { _user_id: user.id, _role: "admin" });
-        if (!isSA && !isAdmin) {
-          return new Response(JSON.stringify({ error: "Admin access required" }), {
-            status: 403,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-        callingUserId = user.id;
-      }
-      // Check if specific preset_id passed
-      try {
-        const body = await req.json();
-        manualPresetId = body?.preset_id || null;
-      } catch { /* no body */ }
+    if (bearer && bearer !== serviceRoleKey) {
+      const { data } = await adminClient.auth.getUser(bearer);
+      callingUserId = data.user?.id ?? null;
     }
+    try { manualPresetId = (await req.json())?.preset_id || null; } catch { /* scheduled empty body */ }
 
     // Fetch active presets
     let presetsQuery = adminClient.from("polymarket_presets").select("*").eq("enabled", true);

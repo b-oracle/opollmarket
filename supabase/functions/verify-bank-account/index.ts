@@ -1,3 +1,4 @@
+import { requireAuthAndRateLimit } from "../_shared/auth.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -40,6 +41,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+
+  const auth = await requireAuthAndRateLimit(req);
+  if (!auth.ok) return auth.response;
 
   try {
     const { bank_code, account_number } = await req.json();

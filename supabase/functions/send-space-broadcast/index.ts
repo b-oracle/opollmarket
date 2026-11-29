@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyInternalOrAdmin } from "../_shared/internalAuth.ts";
+import { broadcastDestinationMatches } from "../_shared/selectedSecurityPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -27,27 +28,29 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Auth: allow internal secret, admin JWT, the broadcast creator, or the space host.
+    // Only the broadcast owner or authorized server/staff may send it.
     const auth = await verifyInternalOrAdmin(req, {
       functionName: "send-space-broadcast",
       corsHeaders,
       allowUser: async (userId) => {
-        const [{ data: bcast }, { data: spaceRow }] = await Promise.all([
-          supabase.from("space_broadcasts").select("user_id").eq("id", broadcast_id).maybeSingle(),
-          supabase.from("spaces").select("host_id").eq("id", space_id).maybeSingle(),
-        ]);
-        return (!!bcast && bcast.user_id === userId) ||
-               (!!spaceRow && spaceRow.host_id === userId);
+        const { data: bcast } = await supabase.from("space_broadcasts")
+          .select("user_id").eq("id", broadcast_id).maybeSingle();
+        return !!bcast && bcast.user_id === userId;
       },
     });
-    if (!auth.ok) return auth.response!;
+    if (!auth.ok) return auth.response ?? new Response("Unauthorized", { status: 401, headers: corsHeaders });
 
     // Idempotency guard.
     const { data: bcastRow } = await supabase
       .from("space_broadcasts")
-      .select("status")
+      .select("status, space_id")
       .eq("id", broadcast_id)
       .maybeSingle();
+    if (!broadcastDestinationMatches(bcastRow, "space_id", space_id)) {
+      return new Response(JSON.stringify({ error: "Broadcast destination does not match" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     if (bcastRow?.status === "sent") {
       return new Response(JSON.stringify({ skipped: true, reason: "already_sent" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

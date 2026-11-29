@@ -161,11 +161,9 @@ const SpaceReplayModal = () => {
     setDeleting(true);
     try {
       if (audioRef.current) { audioRef.current.pause(); }
-      const { error } = await supabase
-        .from("spaces")
-        .update({ is_recorded: false, recording_url: null } as any)
-        .eq("id", space.id)
-        .eq("host_id", user.id);
+      const { error } = await supabase.functions.invoke("delete-space-recording", {
+        body: { space_id: space.id },
+      });
       if (error) {
         console.error("Delete recording error:", error);
         toast.error("Failed to delete: " + error.message);

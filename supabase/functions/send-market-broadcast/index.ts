@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyInternalOrAdmin } from "../_shared/internalAuth.ts";
+import { broadcastDestinationMatches } from "../_shared/selectedSecurityPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -40,14 +41,19 @@ Deno.serve(async (req) => {
         return !!bcast && bcast.user_id === userId;
       },
     });
-    if (!auth.ok) return auth.response!;
+    if (!auth.ok) return auth.response ?? new Response("Unauthorized", { status: 401, headers: corsHeaders });
 
     // Idempotency: never re-send a broadcast already marked 'sent'.
     const { data: bcastRow } = await supabase
       .from("market_broadcasts")
-      .select("status")
+      .select("status, market_id")
       .eq("id", broadcast_id)
       .maybeSingle();
+    if (!broadcastDestinationMatches(bcastRow, "market_id", market_id)) {
+      return new Response(JSON.stringify({ error: "Broadcast destination does not match" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     if (bcastRow?.status === "sent") {
       return new Response(JSON.stringify({ skipped: true, reason: "already_sent" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

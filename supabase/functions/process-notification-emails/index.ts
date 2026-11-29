@@ -1,3 +1,4 @@
+import { authorizeScheduledTask } from "../_shared/scheduledAuth.ts";
 // Drains the notification_email_outbox table:
 //   - Atomically claims due jobs (FOR UPDATE SKIP LOCKED via RPC)
 //   - Sends each through the managed email helper
@@ -35,6 +36,9 @@ interface OutboxRow {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const denied = await authorizeScheduledTask(req, "process-notification-emails", corsHeaders);
+  if (denied) return denied;
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
     auth: { persistSession: false },

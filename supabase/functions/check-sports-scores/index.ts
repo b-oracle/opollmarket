@@ -1,3 +1,4 @@
+import { authorizeScheduledTask } from "../_shared/scheduledAuth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { getErrorMessage } from "../_shared/errors.ts";
 
@@ -107,6 +108,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+
+  const denied = await authorizeScheduledTask(req, "check-sports-scores", corsHeaders);
+  if (denied) return denied;
 
   try {
     const apiKey = Deno.env.get("API_FOOTBALL_KEY");

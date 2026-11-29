@@ -1,3 +1,4 @@
+import { marketSearchPattern } from "../_shared/selectedSecurityPolicy.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -877,13 +878,13 @@ Deno.serve(async (req) => {
 
       const limit = Math.min(parseInt(url.searchParams.get("limit") || "20"), 50);
       const status = url.searchParams.get("status") || "active";
-      const sanitized = q.trim().replace(/[%_]/g, "");
+      const pattern = marketSearchPattern(q);
 
       const { data, error } = await admin
         .from("markets")
         .select("id, title, description, category, yes_price, no_price, volume, participants, end_date, status, image_url, market_type, created_at")
         .eq("status", status)
-        .or(`title.ilike.%${sanitized}%,description.ilike.%${sanitized}%`)
+        .or(`title.ilike.${pattern},description.ilike.${pattern}`)
         .order("volume", { ascending: false })
         .limit(limit);
 

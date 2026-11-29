@@ -1,3 +1,4 @@
+import { csvCell } from "@/lib/spreadsheetSafety";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Gift, DollarSign, Users, Download, Search, UserPlus, Percent, ShieldCheck, ShieldAlert } from "lucide-react";
@@ -262,9 +263,9 @@ const AdminBonuses = () => {
         r.kind,
         r.amount.toFixed(2),
         r.user_id,
-        `"${(r.user_name ?? "").replace(/"/g, '""')}"`,
+        csvCell(r.user_name),
         r.counterparty_id ?? "",
-        `"${(r.counterparty_name ?? "").replace(/"/g, '""')}"`,
+        csvCell(r.counterparty_name),
         r.market_id ?? "",
         r.created_at,
       ].join(","))

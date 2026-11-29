@@ -1,3 +1,4 @@
+import { safeTwitterRedirect } from "../_shared/selectedSecurityPolicy.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 
 Deno.serve(async (req) => {
@@ -33,7 +34,7 @@ Deno.serve(async (req) => {
       return Response.redirect(`https://opoll.org/profile?twitter=error&msg=Invalid+session`, 302);
     }
 
-    const redirectUrl = session.redirect_url || "https://opoll.org/profile";
+    const redirectUrl = safeTwitterRedirect(session.redirect_url);
 
     // Exchange code for tokens
     const callbackUrl = `${supabaseUrl}/functions/v1/twitter-auth-callback`;

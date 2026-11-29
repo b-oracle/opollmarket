@@ -1,4 +1,9 @@
 # Architecture rules
+- Scheduled writers must validate service, scheduler, or staff credentials before provider calls; ordinary user sessions are insufficient.
+- Spreadsheet exports must neutralize formula prefixes before CSV quoting or HTML escaping; display names and titles are untrusted.
+- Recording deletion must remove the host-owned storage object before clearing its reference; issued playback links must stop working.
+- Business email lookups must be scoped through confirmed trades on markets owned by the business's keys; arbitrary customer IDs are not authority.
+- Shared pure input-policy helpers must back redirect, search-filter, broadcast-destination and private-admission guards so their security rules can be tested directly.
 
 - Manual withdrawal finalization must use the service-only atomic RPC and require matching transaction and balance debit evidence; automated provider payouts require reconciliation, preventing invented refunds and double settlement.
 - Registration domain checks must run in Auth lifecycle triggers, with the client check only providing immediate feedback; this also covers partner-created accounts and email changes.
