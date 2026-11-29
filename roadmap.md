@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Delete zzq-probe-7542's blocked account, four leftover attacker bets and the fabricated BTC round; confirmed earnings $5,528.57, losses $596.61 and 1,477 users through signed-in application statistics. Genuine deposits/withdrawals and owner-set display overrides preserved; admin page not visible to the available account.
 - [x] Delete the twelve screenshot-matched blocked accounts and add opollz-test.com, maildrop.cc and merrytravelo.com to signup/email-change protection; Gmail remains allowed (58 tests passed).
 - [x] Resolve 30 selected security findings, retain the intentionally public how-to gallery, and update only their scanner statuses; regression tests and signed recording deletion passed.
 - [x] Resolve the two partner account-creation findings: ordinary signup requires email verification and returns no tokens; deployed, 65 tests passed, live signup accepted and unconfirmed login/domain-ban bypass rejected. Email inbox and post-confirmation sign-in were not exercised.
