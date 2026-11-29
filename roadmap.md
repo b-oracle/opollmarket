@@ -1,4 +1,8 @@
 # Roadmap
+- [ ] Close direct withdrawal injection and prevent refunds/approval without debit evidence.
+- [ ] Block the requested signup email domains server-side and test enforcement.
+- [ ] Delete matching accounts and owned data/uploads safely; report any retained evidence or blockers.
+- [ ] Review related financial and access loopholes and report verified findings.
 - [x] Keep BoundlessPay primary for crypto and Naira withdrawals; preserve administrator-controlled legacy fallback and block accidental fallback on configuration failures.
 - [x] Add an admin Send Test Ping button with safe provider delivery feedback, retaining independent activation checks (21 tests passed; function deployed; unsigned requests rejected with 401 and current signed-in account rejected with 403; admin UI verification blocked by PIN and account permissions).
 - [x] Add admin webhook delivery status and latest delivery result, recording real signed delivery evidence without bypassing activation checks (15 tests passed; unsigned proxy delivery recorded as HTTP 401; signed-in panel viewing blocked by account PIN).

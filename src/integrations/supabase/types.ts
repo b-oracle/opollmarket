@@ -6667,6 +6667,7 @@ export type Database = {
             }
             Returns: Json
           }
+      email_domain_is_blocked: { Args: { _email: string }; Returns: boolean }
       expire_awaiting_topup_deposits: {
         Args: never
         Returns: {
@@ -6698,6 +6699,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      finalize_manual_withdrawal: {
+        Args: {
+          _action: string
+          _actor_id: string
+          _note: string
+          _tx_hash: string
+          _withdrawal_id: string
+        }
+        Returns: Json
       }
       finalize_market_creation_atomic: {
         Args: {

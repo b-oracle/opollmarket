@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendNotificationEmail } from "../_shared/notificationEmail.ts";
+import { z } from "npm:zod@3";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -55,7 +56,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { withdrawal_id, action, admin_note, tx_hash } = await req.json();
+    const parsed = z.object({ withdrawal_id: z.string().uuid(), action: z.enum(["approve", "reject"]), admin_note: z.string().max(2000).optional(), tx_hash: z.string().max(255).optional() }).safeParse(await req.json());
+    if (!parsed.success) return new Response(JSON.stringify({ error: "Invalid request" }), { status: 400, headers: corsHeaders });
+    const { withdrawal_id, action, admin_note, tx_hash } = parsed.data;
 
     if (!withdrawal_id || !["approve", "reject"].includes(action)) {
       return new Response(
@@ -64,15 +67,18 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Atomically claim the withdrawal to prevent double-approve race condition
-    const { data: claimResult } = await adminClient.rpc("claim_withdrawal_for_processing", {
+    // Finalize state, debit verification, fee and refund together under one row lock.
+    const { data: claimResult, error: finalizeError } = await adminClient.rpc("finalize_manual_withdrawal", {
       _withdrawal_id: withdrawal_id,
       _action: action,
+      _actor_id: adminId,
+      _note: admin_note ?? null,
+      _tx_hash: tx_hash ?? null,
     });
 
     if (!claimResult?.success) {
       return new Response(
-        JSON.stringify({ error: claimResult?.error || "Withdrawal not found or already processed" }),
+        JSON.stringify({ error: finalizeError?.message || claimResult?.error || "Withdrawal not found or already processed" }),
         { status: 409, headers: corsHeaders }
       );
     }
@@ -85,40 +91,6 @@ Deno.serve(async (req) => {
     };
 
     if (action === "approve") {
-      await adminClient
-        .from("withdrawal_requests")
-        .update({
-          status: "completed",
-          admin_note: admin_note || null,
-          tx_hash: tx_hash || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", withdrawal_id);
-
-      // Update the transaction linked to THIS withdrawal_request — no more order/limit guessing.
-      await adminClient
-        .from("transactions")
-        .update({ status: "confirmed", tx_hash: tx_hash || null })
-        .eq("withdrawal_request_id", withdrawal_id)
-        .eq("type", "withdrawal")
-        .eq("status", "pending");
-
-      // Credit withdrawal fee to platform pool now that the payout is approved.
-      // (request-withdrawal / request-payaza-withdrawal no longer pre-credit it.)
-      try {
-        const { data: settings } = await adminClient
-          .from("commission_settings")
-          .select("withdrawal_fee_percent")
-          .limit(1)
-          .single();
-        const feePct = Math.max(0, Math.min(100, Number(settings?.withdrawal_fee_percent) || 0));
-        const feeAmount = feePct > 0 ? (Number(withdrawal.amount) * feePct) / 100 : 0;
-        if (feeAmount > 0) {
-          await adminClient.rpc("adjust_platform_pool", { _delta: feeAmount });
-        }
-      } catch (e) {
-        console.warn("process-withdrawal: fee credit skipped", e);
-      }
 
       // Notify user
       await adminClient.from("notifications").insert({
@@ -137,28 +109,6 @@ Deno.serve(async (req) => {
         templateData: { amount: Number(withdrawal.amount), status: "approved" },
       });
     } else {
-      // Reject: refund balance atomically (no fee was credited yet, so nothing to reverse).
-      await adminClient.rpc("adjust_balance", {
-        _user_id: withdrawal.user_id,
-        _delta: Number(withdrawal.amount),
-        _bonus_delta: 0,
-      });
-
-      await adminClient
-        .from("withdrawal_requests")
-        .update({
-          status: "rejected",
-          admin_note: admin_note || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", withdrawal_id);
-
-      await adminClient
-        .from("transactions")
-        .update({ status: "failed" })
-        .eq("withdrawal_request_id", withdrawal_id)
-        .eq("type", "withdrawal")
-        .eq("status", "pending");
 
       // Notify user
       await adminClient.from("notifications").insert({
