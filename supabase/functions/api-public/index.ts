@@ -1,5 +1,6 @@
 import { marketSearchPattern } from "../_shared/selectedSecurityPolicy.ts";
 import { registerPartnerAccount } from "../_shared/partnerRegistration.ts";
+import { newTicketToken, sha256Hex } from "../_shared/signupRegion.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -345,7 +346,17 @@ Deno.serve(async (req) => {
         const signupClient = createClient(supabaseUrl, anonKey, {
           auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
         });
-        return json(await registerPartnerAccount(signupClient.auth, await req.json()), 202);
+        // Partner keys are staff-issued, so partner sign-ups get a server-side one-time pass
+        // instead of the visitor Nigeria IP check (the partner server is not the end user).
+        const signupTicket = newTicketToken();
+        const { error: ticketError } = await admin.from("signup_tickets").insert({
+          token_hash: await sha256Hex(signupTicket),
+          ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+          source: "partner",
+          expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+        });
+        if (ticketError) throw new Error("Unable to register");
+        return json(await registerPartnerAccount(signupClient.auth, await req.json(), signupTicket), 202);
       } catch (error) {
         return err(error instanceof Error ? error.message : "Unable to register", 400);
       }

@@ -24,3 +24,6 @@
 - Paid promotions (boosts, market/space alerts) and Quick Trade rounds/bets are created only server-side after charging; clients have no INSERT on those tables, so nothing activates without payment.
 - Protected profile fields (verification level, KYC status beyond "pending", block state, unlimited markets) and partner rate limits are guarded by triggers; change them only via staff/service paths.
 - Copy trades must bind to a verified recent source trade and dedupe via webhook_event_ledger; never trust client amounts or shares.
+- SECURITY DEFINER trigger guards must decide caller type from `auth.role()` (request JWT), never `current_user`, because definer functions always run as the owner and would skip every check.
+- Email/password sign-ups require a one-time server-issued pass (`signup-ticket`, hashed in service-only `signup_tickets`) enforced by an auth.users BEFORE INSERT trigger, so the region rule cannot be skipped by calling the auth API directly; Google sign-ups are checked on first sign-in by `signup-region-check`.
+- Users may only file identity-verification submissions as pending; approval stays with staff via review-kyc.

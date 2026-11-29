@@ -38,7 +38,8 @@ export async function lookupCountry(ip: string, fetchImpl: FetchLike = fetch): P
   ];
   for (const [url, parse] of providers) {
     try {
-      const res = await fetchImpl(url, { signal: AbortSignal.timeout(3500) });
+      const signal = typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(3500) : undefined;
+      const res = await fetchImpl(url, signal ? { signal } : undefined);
       if (!res.ok) continue;
       const country = await parse(res);
       if (typeof country === "string" && /^[A-Za-z]{2}$/.test(country)) return country.toUpperCase();

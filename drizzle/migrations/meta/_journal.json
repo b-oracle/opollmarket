@@ -134,6 +134,13 @@
       "when": 1795971584876,
       "tag": "0018_close_signup_and_kyc_loopholes",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795972326566,
+      "tag": "0019_block_attacker_signup_domains",
+      "breakpoints": true
     }
   ]
 }

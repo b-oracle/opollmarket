@@ -156,6 +156,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           localStorage.removeItem("social_swipe_used");
           localStorage.removeItem("feed_swipe_hint_seen");
 
+          // Brand-new Google accounts must have been created from Nigeria.
+          const createdMs = new Date(newSession.user.created_at).getTime();
+          if ((newSession.user.app_metadata?.provider ?? "email") !== "email" && Date.now() - createdMs < 15 * 60 * 1000) {
+            void supabase.functions.invoke("signup-region-check", { body: {} }).then(async ({ error }) => {
+              if ((error as any)?.context?.status === 403) {
+                const { toast } = await import("sonner");
+                toast.error("New OPoll accounts can only be created from Nigeria.");
+                await supabase.auth.signOut();
+              }
+            }).catch(() => {});
+          }
+
           // Recheck verification level in background (catches stale badges)
           supabase.functions.invoke("update-verification").catch(() => {});
 
@@ -339,6 +351,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // the same device repeatedly using the same referrer code.
     let signupUa: string | undefined;
     try { signupUa = typeof navigator !== "undefined" ? navigator.userAgent : undefined; } catch { /* ignore */ }
+    // New accounts can only be created from Nigeria: the server issues a one-time pass after checking the connection.
+    const { data: pass, error: passError } = await supabase.functions.invoke("signup-ticket", { body: {} });
+    let passBody = pass as { allowed?: boolean; ticket?: string; error?: string } | null;
+    if (!passBody && passError) {
+      try { passBody = await (passError as any).context?.json?.(); } catch { passBody = null; }
+    }
+    if (!passBody?.allowed || !passBody.ticket) {
+      return { error: new Error(passBody?.error || "New OPoll accounts can only be created from Nigeria.") };
+    }
     const { error } = await supabase.auth.signUp({
       email,
       password,
@@ -348,6 +369,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           ...(username ? { username } : {}),
           ...(referredBy ? { referred_by: referredBy } : {}),
           ...(signupUa ? { signup_ua: signupUa } : {}),
+          signup_ticket: passBody.ticket,
         },
         emailRedirectTo: getCanonicalOrigin(),
       },

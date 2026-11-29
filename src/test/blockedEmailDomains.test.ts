@@ -9,7 +9,7 @@ for (const domain of requested) it(`blocks ${domain}`, () => {
 });
 it("allows legitimate unrelated domains", () => {
   expect(isBlockedEmailDomain("user@gmail.com")).toBe(false);
-  expect(isBlockedEmailDomain("user@opoll.org")).toBe(false);
+  expect(isBlockedEmailDomain("user@yahoo.com")).toBe(false);
 });
 for (const domain of ["opollz-test.com", "maildrop.cc", "merrytravelo.com"]) it(`blocks screenshot domain ${domain}`, () => {
   expect(isBlockedEmailDomain(`user@${domain}`)).toBe(true);

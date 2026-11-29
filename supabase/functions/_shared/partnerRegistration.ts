@@ -1,11 +1,11 @@
 type SignupAuth = {
-  signUp(credentials: { email: string; password: string; options: { emailRedirectTo: string } }): PromiseLike<{
+  signUp(credentials: { email: string; password: string; options: { emailRedirectTo: string; data?: Record<string, string> } }): PromiseLike<{
     error: { message?: string } | null;
   }>;
 };
 
 // This accepts only an ordinary signup client, never the admin user API.
-export async function registerPartnerAccount(auth: SignupAuth, input: unknown) {
+export async function registerPartnerAccount(auth: SignupAuth, input: unknown, signupTicket?: string) {
   if (!input || typeof input !== "object") throw new Error("Invalid registration details");
   const { email, password } = input as Record<string, unknown>;
   if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -17,7 +17,9 @@ export async function registerPartnerAccount(auth: SignupAuth, input: unknown) {
   const { error } = await auth.signUp({
     email: email.trim().toLowerCase(),
     password,
-    options: { emailRedirectTo: "https://opoll.org/" },
+    options: signupTicket
+      ? { emailRedirectTo: "https://opoll.org/", data: { signup_ticket: signupTicket } }
+      : { emailRedirectTo: "https://opoll.org/" },
   });
   if (error) throw new Error("Unable to register. Check your email address and password and try again.");
   // Never forward users or sessions, including for duplicate signup requests.
