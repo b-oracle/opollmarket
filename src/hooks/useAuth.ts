@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
 import React from "react";
 import { getCanonicalOrigin } from "@/lib/canonical";
+import { isBlockedEmailDomain } from "@/lib/blockedEmailDomains";
 
 interface AuthContextValue {
   user: User | null;
@@ -332,6 +333,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, displayName?: string, username?: string) => {
+    if (isBlockedEmailDomain(email)) return { error: new Error("This email domain is not permitted. Please use another email address.") };
     const referredBy = localStorage.getItem("referral_id");
     // Anti-abuse: capture device fingerprint so the signup trigger can detect
     // the same device repeatedly using the same referrer code.

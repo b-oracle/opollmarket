@@ -92,6 +92,13 @@
       "when": 1795960426087,
       "tag": "0012_block_requested_signup_domains_and_atomic_manual_withdrawals",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795962579343,
+      "tag": "0013_protect_scheduler_secret_and_email_changes",
+      "breakpoints": true
     }
   ]
 }

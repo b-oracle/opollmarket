@@ -1,5 +1,8 @@
 # Architecture rules
 
+- Manual withdrawal finalization must use the service-only atomic RPC and require matching transaction and balance debit evidence; automated provider payouts require reconciliation, preventing invented refunds and double settlement.
+- Registration domain checks must run in Auth lifecycle triggers, with the client check only providing immediate feedback; this also covers partner-created accounts and email changes.
+
 - Public commission settings use an explicit-column, read-only owner-executed view over the admin-only settings table, so creators can load eligibility configuration without gaining direct table access; preserve this boundary when extending settings.
 - First-prediction submissions use the dedicated quote-and-submit helper to fetch the selected option or binary side's current price before invoking place-bet; this avoids fixed-price rejections without weakening server validation.
 - BoundlessPay uses environment-scoped customer accounts, a separate sandbox ledger, and service-only atomic payment RPCs; simulated money must never touch real balances or transactions.

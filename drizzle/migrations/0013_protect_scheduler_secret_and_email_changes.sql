@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public._cron_edge_headers() FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public._cron_edge_headers() TO service_role; CREATE TRIGGER enforce_changed_email_domain BEFORE UPDATE OF email ON auth.users FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email) EXECUTE FUNCTION public.enforce_signup_email_domain();

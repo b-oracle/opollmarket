@@ -604,7 +604,7 @@ const MarketDetail = () => {
   return (
     <div ref={pageRef} className="h-dvh bg-background overflow-y-auto overscroll-contain" style={{ paddingBottom: 'calc(8rem + var(--safe-bottom))' }}>
       {market && <SEOHead title={market.title} description={market.description} path={`/market/${id}`} image={ogImageUrl} type="article" />}
-      {marketJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(marketJsonLd) }} />}
+      {marketJsonLd && <script type="application/ld+json">{JSON.stringify(marketJsonLd).replace(/</g, "\\u003c")}</script>}
       <div className="sticky top-0 z-20 glass-strong" style={{ paddingTop: 'var(--safe-top)' }}>
         <div className="flex items-center justify-between h-14 px-4 max-w-lg md:max-w-4xl mx-auto">
           <button onClick={() => navigate(-1)} className="w-10 h-10 rounded-full glass flex items-center justify-center"><ArrowLeft className="w-5 h-5" /></button>

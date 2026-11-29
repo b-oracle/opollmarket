@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { TOTP, Secret } from "https://esm.sh/otpauth@9.3.6";
+import { z } from "npm:zod@3";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -57,14 +58,26 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { batch_id, action } = await req.json();
-    if (!batch_id) {
+    const url = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !serviceKey) throw new Error("Payment service unavailable");
+    const adminClient = createClient(url, serviceKey);
+    const bearer = req.headers.get("Authorization")?.replace(/^Bearer /, "");
+    if (!bearer) return new Response(JSON.stringify({ error: "Authentication required" }), { status: 401, headers: corsHeaders });
+    const { data: { user }, error: userError } = await adminClient.auth.getUser(bearer);
+    if (userError || !user) return new Response(JSON.stringify({ error: "Authentication required" }), { status: 401, headers: corsHeaders });
+    const { data: isOwner } = await adminClient.rpc("has_role", { _user_id: user.id, _role: "super_admin" });
+    if (!isOwner) return new Response(JSON.stringify({ error: "Super admin required" }), { status: 403, headers: corsHeaders });
+    const parsed = z.object({ batch_id: z.union([z.string().regex(/^\d{1,30}$/), z.number().int().positive().safe()]).transform(String), action: z.enum(["status", "update_hash", "verify"]).optional() }).safeParse(await req.json());
+    if (!parsed.success) {
       return new Response(JSON.stringify({ error: "batch_id required" }), {
         status: 400, headers: corsHeaders,
       });
     }
+    const { batch_id, action } = parsed.data;
 
-    const apiKey = Deno.env.get("NOWPAYMENTS_API_KEY")!;
+    const apiKey = Deno.env.get("NOWPAYMENTS_API_KEY");
+    if (!apiKey) throw new Error("Payment service unavailable");
     const jwtToken = await getNowPaymentsJwt();
 
     // Check payout status
@@ -76,7 +89,6 @@ Deno.serve(async (req) => {
     });
 
     const statusData = statusRes.ok ? await statusRes.json() : null;
-    console.log("Payout status:", JSON.stringify(statusData));
 
     // If action is "status" only, return status without verifying
     if (action === "status") {
@@ -88,11 +100,6 @@ Deno.serve(async (req) => {
 
     // If action is "update_hash", fetch status and update DB
     if (action === "update_hash") {
-      const adminClient = createClient(
-        Deno.env.get("SUPABASE_URL")!,
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-      );
-
       const withdrawals = statusData?.withdrawals || [];
       let updated = 0;
 
