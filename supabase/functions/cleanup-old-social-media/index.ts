@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
     // Find status updates with images older than 90 days
     const { data: expired, error: fetchErr } = await supabase
       .from("status_updates")
-      .select("id, image_url")
+      .select("id, user_id, image_url")
       .not("image_url", "is", null)
       .lt("created_at", cutoff)
       .limit(500);
@@ -46,8 +46,12 @@ Deno.serve(async (req) => {
       .map((s: any) => {
         try {
           const url = new URL(s.image_url);
-          const match = url.pathname.match(/\/social-media\/(.+)$/);
-          return match ? match[1] : null;
+          const match = url.pathname.match(/\/storage\/v1\/object\/public\/social-media\/(.+)$/);
+          if (!match || !s.user_id) return null;
+          const path = decodeURIComponent(match[1]);
+          // Only delete files inside the post owner's own folder.
+          if (!path.startsWith(`${s.user_id}/`) || path.includes("..")) return null;
+          return path;
         } catch {
           return null;
         }

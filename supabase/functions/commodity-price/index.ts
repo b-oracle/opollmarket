@@ -1,5 +1,6 @@
 import { supportedCrypto, supportedForex } from "../_shared/selectedSecurityPolicy.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { constantTimeEqual } from "../_shared/cronAuth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -171,6 +172,25 @@ async function setDbCachedPrice(supabase: any, asset: string, price: number) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+
+  // Require a signed-in user or a trusted server caller before spending provider quota.
+  {
+    const bearer = req.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    let allowed = !!serviceKey && !!bearer && constantTimeEqual(bearer, serviceKey);
+    if (!allowed && bearer) {
+      const authClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        global: { headers: { Authorization: `Bearer ${bearer}` } },
+      });
+      const { data } = await authClient.auth.getUser(bearer);
+      allowed = !!data?.user;
+    }
+    if (!allowed) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
   }
 
   try {

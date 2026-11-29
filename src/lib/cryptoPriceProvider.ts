@@ -291,13 +291,23 @@ async function bootstrapNonCryptoPrices() {
 }
 
 // ── Direct edge function calls (fallback only) ──
+async function commodityAuthHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const anon = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (anon) headers.apikey = anon;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 async function fetchCommodityPriceDirect(asset: string): Promise<number | null> {
   const url = getEdgeFunctionUrl("commodity-price");
   if (!url) return null;
   try {
     const resp = await fetchWithTimeout(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await commodityAuthHeaders(),
       body: JSON.stringify({ asset }),
     });
     if (!resp.ok) return null;
@@ -314,7 +324,7 @@ async function fetchForexPriceDirect(asset: string): Promise<number | null> {
   try {
     const resp = await fetchWithTimeout(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await commodityAuthHeaders(),
       body: JSON.stringify({ asset, type: "forex" }),
     });
     if (!resp.ok) return null;
