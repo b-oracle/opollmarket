@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Add an admin Send Test Ping button with safe provider delivery feedback, retaining independent activation checks (21 tests passed; function deployed; unsigned requests rejected with 401 and current signed-in account rejected with 403; admin UI verification blocked by PIN and account permissions).
 - [x] Add admin webhook delivery status and latest delivery result, recording real signed delivery evidence without bypassing activation checks (15 tests passed; unsigned proxy delivery recorded as HTTP 401; signed-in panel viewing blocked by account PIN).
 - [x] Prepare BoundlessPay accounts, verified deposits, withdrawals, and reconciliation without enabling live payments.
 - [x] Add payment-provider controls and wire all four payment flows, retaining legacy records and rollback.

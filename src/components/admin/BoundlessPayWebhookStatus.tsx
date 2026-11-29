@@ -2,10 +2,26 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { RefreshCw, CheckCircle2, Clock, Loader2 } from "lucide-react";
+import { RefreshCw, CheckCircle2, Clock, Loader2, Send } from "lucide-react";
+import { useState } from "react";
+import { invokeBoundlessPay } from "@/lib/boundlesspay";
 
 export default function BoundlessPayWebhookStatus({ environment, verified }: { environment: string; verified: boolean }) {
   const qc = useQueryClient();
+  const [sending, setSending] = useState(false);
+  const [testResult, setTestResult] = useState<{ status: string; message: string; eventId?: string | null; responseCode?: number | null } | null>(null);
+  const sendTest = async () => {
+    setSending(true);
+    setTestResult(null);
+    try {
+      const result = await invokeBoundlessPay<{ status: string; message: string; eventId: string | null; responseCode: number | null }>("boundlesspay-webhook-test");
+      setTestResult(result);
+      await qc.invalidateQueries({ queryKey: ["boundlesspay-webhook-deliveries"] });
+      await qc.invalidateQueries({ queryKey: ["boundlesspay-config"] });
+    } catch (error) {
+      setTestResult({ status: "failed", message: error instanceof Error ? error.message : "Could not request a test ping." });
+    } finally { setSending(false); }
+  };
   const query = useQuery({
     queryKey: ["boundlesspay-webhook-deliveries", environment],
     refetchInterval: 15000,
@@ -24,6 +40,15 @@ export default function BoundlessPayWebhookStatus({ environment, verified }: { e
       <h3 className="font-semibold">Webhook delivery</h3>
       <div className="flex items-center gap-2"><Badge variant={verified ? "default" : "secondary"}>{verified ? <CheckCircle2 className="mr-1 h-3 w-3" /> : <Clock className="mr-1 h-3 w-3" />}{verified ? "Verified" : "Pending delivery"} · {environment === "live" ? "Live" : "Sandbox"}</Badge>
         <Button size="icon" variant="outline" aria-label="Refresh webhook delivery" title="Refresh webhook delivery" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw className={`h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} /></Button></div>
+    </div>
+    <div className="space-y-2">
+      <Button variant="outline" onClick={sendTest} disabled={sending || environment !== "live"}>
+        {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Send Test Ping
+      </Button>
+      {testResult && <div role={testResult.status === "failed" ? "alert" : "status"} className={`text-sm space-y-1 ${testResult.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
+        <p>{testResult.message}</p>
+        {testResult.eventId && <p className="break-all">Test event: {testResult.eventId}{testResult.responseCode ? ` · HTTP ${testResult.responseCode}` : ""}</p>}
+      </div>}
     </div>
     <dl className="space-y-2 text-sm">
       <div><dt className="text-muted-foreground">Configured forwarding address</dt><dd className="break-all">https://webhook.opollmarket.com</dd></div>
