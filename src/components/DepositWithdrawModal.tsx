@@ -188,6 +188,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
       if (error || !data?.banks) return [];
       return data.banks as { code: string; name: string }[];
     },
+    enabled: open && bp.fiatWithdrawalProvider !== "unavailable",
     staleTime: 24 * 60 * 60 * 1000, // cache for 24h
   });
 
@@ -239,7 +240,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
 
   // Auto-resolve account name when bank code + 10-digit account number are entered
   useEffect(() => {
-    if (withdrawMethod !== "fiat") {
+    if (withdrawMethod !== "fiat" || bp.fiatWithdrawalProvider === "unavailable" || useTag) {
       setAccountName("");
       setAccountNameResolved(false);
       setAccountNameResolveFailed(false);
@@ -301,7 +302,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
       cancelled = true;
       clearTimeout(debounce);
     };
-  }, [accountNumber, bankCode, withdrawMethod, bp.fiatWithdrawal]);
+  }, [accountNumber, bankCode, withdrawMethod, bp.fiatWithdrawal, bp.fiatWithdrawalProvider, useTag]);
 
 
   useEffect(() => {
@@ -645,6 +646,9 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
     setStep("executing");
     setErrorMsg("");
     try {
+      const provider = withdrawMethod === "fiat" ? bp.fiatWithdrawalProvider : bp.cryptoWithdrawalProvider;
+      if (provider === "unavailable") throw new Error("Withdrawal settings are unavailable. Please retry shortly; no payout was submitted.");
+      if (provider === "legacy" && withdrawalKeyRef.current) throw new Error("Your BoundlessPay withdrawal needs verification before another provider can be used. Please contact support.");
       if ((withdrawMethod === "fiat" && bp.fiatWithdrawal) || (withdrawMethod === "crypto" && bp.cryptoWithdrawal)) {
         const key = withdrawalKeyRef.current ?? crypto.randomUUID();
         withdrawalKeyRef.current = key;
@@ -715,7 +719,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
       setErrorMsg(err.message || "Something went wrong");
       setStep("error");
     }
-  }, [numAmount, walletAddress, selectedCrypto, queryClient, withdrawMethod, bankCode, accountNumber, accountName, payoutProvider, bp.fiatWithdrawal, bp.cryptoWithdrawal, useTag, bpayTag]);
+  }, [numAmount, walletAddress, selectedCrypto, queryClient, withdrawMethod, bankCode, accountNumber, accountName, payoutProvider, bp.fiatWithdrawal, bp.cryptoWithdrawal, bp.fiatWithdrawalProvider, bp.cryptoWithdrawalProvider, useTag, bpayTag]);
 
   const handleWithdraw = useCallback(async () => {
     // Check if user has security requirements

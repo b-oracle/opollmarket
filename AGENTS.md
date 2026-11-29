@@ -4,6 +4,7 @@
 - First-prediction submissions use the dedicated quote-and-submit helper to fetch the selected option or binary side's current price before invoking place-bet; this avoids fixed-price rejections without weakening server validation.
 - BoundlessPay uses environment-scoped customer accounts, a separate sandbox ledger, and service-only atomic payment RPCs; simulated money must never touch real balances or transactions.
 - BoundlessPay provider switches are fail-closed, staff-only in sandbox, and gated by verified live setup; preserve legacy payment code and histories for rollback and old receiving addresses.
+- Withdrawal fallback requires an explicit saved provider switch; missing configuration, failed verification, or an attempted BoundlessPay payout must never silently select a legacy provider, preventing cross-provider duplicate payouts.
 - Treat payment timeouts as unknown, retain the original withdrawal payload and provider idempotency key, and refund only verified terminal failures; this prevents duplicate payouts and refunds.
 - Payment connection checks persist only connectivity for the checked environment; webhook delivery and sandbox-flow verification require independent evidence, preventing untested live activation.
 - Webhook delivery logs store only safe metadata with admin-only reads and service-only writes; verification requires both a valid signature and a provider-confirmed event in the selected environment, independently of deposit processing.

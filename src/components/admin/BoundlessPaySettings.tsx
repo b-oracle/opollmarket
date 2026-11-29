@@ -39,6 +39,8 @@ export default function BoundlessPaySettings() {
       <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">{flows.map(([key, label]) => <div key={key} className="flex items-center justify-between gap-4"><Label htmlFor={`bp-${key}`}>{label}</Label><Switch id={`bp-${key}`} checked={flags[key]} onCheckedChange={value => setFlags(old => ({ ...old, [key]: value }))} disabled={busy || (environment === "live" && !(config?.connection_verified && config?.webhook_verified && config?.sandbox_verified))} /></div>)}</div>
       <p className="text-sm text-muted-foreground">{environment === "sandbox" ? "Test money stays separate. Visitors continue using current payment providers." : "Live activation needs accepted credentials, a verified webhook, and successful tests for all four payment flows."}</p>
       {environment === "live" && <ul className="text-sm text-muted-foreground space-y-1" aria-label="Live payment verification">
+        <li>Crypto withdrawal provider: {flags.crypto_withdrawal ? "BoundlessPay" : "Legacy fallback"}</li>
+        <li>Naira withdrawal provider: {flags.fiat_withdrawal ? "BoundlessPay (bank and BpayTag)" : "Legacy bank fallback"}</li>
         <li>Connection: {config?.connection_verified ? "Verified" : "Not verified"}</li>
         <li>Signed webhook delivery: {config?.webhook_verified ? "Verified" : "Not verified"}</li>
         <li>All four sandbox payment flows: {config?.sandbox_override_at ? `Skipped by owner on ${new Date(config.sandbox_override_at).toLocaleString()}` : config?.sandbox_verified ? "Verified" : "Not verified"}</li>
