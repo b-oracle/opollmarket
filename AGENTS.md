@@ -7,6 +7,7 @@
 
 - Manual withdrawal finalization must use the service-only atomic RPC and require matching transaction and balance debit evidence; automated provider payouts require reconciliation, preventing invented refunds and double settlement.
 - Registration domain checks must run in Auth lifecycle triggers, with the client check only providing immediate feedback; this also covers partner-created accounts and email changes.
+- Partner registration must use an isolated public signup client and return only verification instructions, never admin-created users or sessions; this prevents partner keys from asserting email ownership.
 
 - Public commission settings use an explicit-column, read-only owner-executed view over the admin-only settings table, so creators can load eligibility configuration without gaining direct table access; preserve this boundary when extending settings.
 - First-prediction submissions use the dedicated quote-and-submit helper to fetch the selected option or binary side's current price before invoking place-bet; this avoids fixed-price rejections without weakening server validation.

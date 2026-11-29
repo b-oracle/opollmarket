@@ -42,7 +42,7 @@ const API_ENDPOINTS = [
   { method: "POST", action: "sell-position", perm: "trade", desc: "Close/exit a position" },
   { method: "POST", action: "boost-market", perm: "trade", desc: "Boost market visibility" },
   { method: "POST", action: "create-market", perm: "trade", desc: "Create a market" },
-  { method: "POST", action: "create-user", perm: "trade", desc: "Create a user account" },
+  { method: "POST", action: "create-user", perm: "trade", desc: "Request signup; email verification required before sign-in (no tokens returned)" },
   { method: "POST", action: "deposit", perm: "deposit", desc: "Get user's BSC deposit address (USDT BEP20)" },
   { method: "POST", action: "deposit-flutterwave", perm: "deposit", desc: "Initiate NGN deposit (Flutterwave)" },
   { method: "POST", action: "deposit-payaza", perm: "deposit", desc: "Initiate NGN deposit (Payaza)" },

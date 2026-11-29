@@ -239,9 +239,9 @@ const Developers = () => {
               },
               {
                 method: "POST", action: "create-user",
-                desc: "Create a new user account.",
+                desc: "Request account signup with a real email address. Requires trade permission. The user must verify their email, then sign in with email/password to obtain tokens; this endpoint never returns sign-in tokens.",
                 params: "Body: { email, password }",
-                response: `{ "user": { "id": "...", "email": "..." } }`,
+                response: `HTTP 202: { "verification_required": true, "message": "Check your email to verify your account, then sign in with your email and password." }`,
               },
               {
                 method: "POST", action: "create-market",

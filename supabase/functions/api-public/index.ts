@@ -1,4 +1,5 @@
 import { marketSearchPattern } from "../_shared/selectedSecurityPolicy.ts";
+import { registerPartnerAccount } from "../_shared/partnerRegistration.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -338,43 +339,16 @@ Deno.serve(async (req) => {
     if (action === "create-user" && req.method === "POST") {
       if (!hasPermission("trade")) return err("Permission denied", 403);
 
-      const body = await req.json();
-      const { email, password } = body;
-      if (!email || !password) return err("Missing email or password");
-      // Validate email format
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err("Invalid email format");
-      // Enforce minimum password length
-      if (typeof password !== "string" || password.length < 8) return err("Password must be at least 8 characters");
-
-      // Auto-confirm for API-created users so partners get a session token immediately
-      const { data, error } = await admin.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-      });
-
-      if (error) {
-        console.error("create-user auth error:", error.message);
-        return err(safeError(error, "Failed to create user"), 400);
+      try {
+        // An isolated public client cannot force-confirm email or inherit a
+        // partner's bearer session. Auth triggers enforce the domain denylist.
+        const signupClient = createClient(supabaseUrl, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        });
+        return json(await registerPartnerAccount(signupClient.auth, await req.json()), 202);
+      } catch (error) {
+        return err(error instanceof Error ? error.message : "Unable to register", 400);
       }
-
-      // Sign in to generate session tokens for the partner
-      const { data: signInData, error: signInError } = await admin.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (signInError) {
-        console.error("create-user sign-in error:", signInError.message);
-        // User was created successfully but sign-in failed — return user info without tokens
-        return json({ user: { id: data.user.id, email: data.user.email }, warning: "User created but session generation failed" });
-      }
-
-      return json({
-        user: { id: data.user.id, email: data.user.email },
-        access_token: signInData.session.access_token,
-        refresh_token: signInData.session.refresh_token,
-      });
     }
 
     // ==================== DEPOSIT (Crypto / BSC native) ====================
