@@ -10,3 +10,4 @@
 - Webhook test requests are admin-only and validate the fixed provider endpoint's domain and environment; request acceptance never changes verification flags.- The final BoundlessPay live gate may be cleared only by the super-admin owner-override RPC, which requires verified connection and webhook and records actor and time; never set the flag elsewhere.
 
 - Deposits use one-time BoundlessPay checkout sessions (crypto USDT; bank_transfer temporary Naira account) recorded in boundlesspay_checkouts; webhook credits only after re-fetching the session and matching our stored reference, so amounts cannot be spoofed.
+- BpayTag withdrawals reuse the fiat (NGN) withdrawal flow, stored with request_payload.method="bpay_tag"; only tag/amount/currency/note are sent to /bpay-transfers with the original idempotency key, so no schema change and the same reserve/refund guarantees apply.

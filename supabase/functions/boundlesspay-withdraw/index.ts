@@ -4,8 +4,13 @@ import { decimalAmount, payoutState, withdrawalAmounts } from "../_shared/boundl
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("banks") }),
   z.object({ action: z.literal("resolve"), bank_code: z.string().regex(/^\d{3,12}$/), account_number: z.string().regex(/^\d{10}$/) }),
-  z.object({ action: z.literal("withdraw"), kind: z.enum(["fiat", "crypto"]), amount: z.number().positive().max(50000000), idempotency_key: z.string().uuid(), bank_code: z.string().regex(/^\d{3,12}$/).optional(), account_number: z.string().regex(/^\d{10}$/).optional(), wallet_address: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional() }),
+  z.object({ action: z.literal("withdraw"), kind: z.enum(["fiat", "crypto"]), amount: z.number().positive().max(50000000), idempotency_key: z.string().uuid(), bank_code: z.string().regex(/^\d{3,12}$/).optional(), account_number: z.string().regex(/^\d{10}$/).optional(), wallet_address: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional(), bpay_tag: z.string().regex(/^@?[A-Za-z0-9_.-]{2,40}$/).optional() }),
 ]);
+function normalizeTag(tag: string) { return "@" + tag.trim().replace(/^@/, "").toLowerCase(); }
+export function providerBody(payload: Record<string, any>) {
+  if (payload.method !== "bpay_tag") return payload;
+  return { tag: payload.tag, amount: payload.amount, currency: payload.currency, note: payload.note };
+}
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -24,7 +29,7 @@ Deno.serve(async req => {
     const { data: existing, error: existingError } = await admin.from("boundlesspay_transfers").select("*").eq("user_id", user.id).eq("environment", c.environment).eq("idempotency_key", input.idempotency_key).maybeSingle();
     if (existingError) throw existingError;
     if (existing) {
-      const destinationMatches = input.kind === "crypto" ? existing.request_payload.address === input.wallet_address : existing.request_payload.bank_code === input.bank_code && existing.request_payload.account_number === input.account_number;
+      const destinationMatches = input.kind === "crypto" ? existing.request_payload.address === input.wallet_address : input.bpay_tag ? existing.request_payload.tag === normalizeTag(input.bpay_tag) : existing.request_payload.bank_code === input.bank_code && existing.request_payload.account_number === input.account_number;
       if (Number(existing.amount_usd) !== input.amount || existing.kind !== input.kind || !destinationMatches) throw new PaymentError("This payment reference is already in use", 409);
       return json({ success: existing.status !== "failed", pending: !["completed", "failed"].includes(existing.status), transfer_id: existing.id, status: existing.status, payout_rate: existing.payout_rate });
     }
@@ -32,7 +37,15 @@ Deno.serve(async req => {
     if (settingsError || !settings) throw new PaymentError("Payment limits unavailable", 503);
     let rate = 1;
     let payload: Record<string, any>;
-    if (input.kind === "fiat") {
+    const isTag = input.kind === "fiat" && !!input.bpay_tag;
+    if (isTag) {
+      const quote = await boundlesspay("/rates/USD-NGN", c.environment);
+      if (quote.base_currency !== "USD" || quote.quote_currency !== "NGN") throw new PaymentError("Naira payout quote unavailable", 503);
+      rate = decimalAmount(quote.rate) * (1 - Number(settings.naira_payout_markdown ?? 0) / 100);
+      const tag = normalizeTag(input.bpay_tag!);
+      // "address" keeps the destination visible in withdrawal records; only tag/amount/currency/note are sent.
+      payload = { method: "bpay_tag", tag, address: `bpaytag:${tag}`, currency: "NGN", note: "OPoll withdrawal" };
+    } else if (input.kind === "fiat") {
       if (!input.bank_code || !input.account_number) throw new PaymentError("Bank details required");
       const resolved = await boundlesspay("/payouts/resolve-account", c.environment, { bank_code: input.bank_code, account_number: input.account_number }, `resolve:${c.environment}:${input.bank_code}:${input.account_number}`);
       if (!resolved.account_name || resolved.account_number !== input.account_number) throw new PaymentError("Bank account could not be verified");
@@ -52,10 +65,11 @@ Deno.serve(async req => {
     if (!transfer?.id) throw new PaymentError("Withdrawal could not be reserved", 503);
     if (!transfer.is_new) return json({ success: true, pending: transfer.status !== "completed", transfer_id: transfer.id, status: transfer.status });
     try {
-      const result = await boundlesspay(input.kind === "fiat" ? "/payouts" : "/crypto/withdrawals", c.environment, payload, `opoll:${c.environment}:withdraw:${user.id}:${input.idempotency_key}`);
+      const path = isTag ? "/bpay-transfers" : input.kind === "fiat" ? "/payouts" : "/crypto/withdrawals";
+      const result = await boundlesspay(path, c.environment, providerBody(payload), `opoll:${c.environment}:withdraw:${user.id}:${input.idempotency_key}`);
       verifyEnvironment(result, c.environment);
       if (typeof result.id !== "string") throw new PaymentError("Payout confirmation missing", 502);
-      const verified = await boundlesspay(`${input.kind === "fiat" ? "/payouts" : "/crypto/withdrawals"}/${encodeURIComponent(result.id)}`, c.environment);
+      const verified = await boundlesspay(`${path}/${encodeURIComponent(result.id)}`, c.environment);
       verifyEnvironment(verified, c.environment);
       if (verified.id !== result.id || verified.currency !== (input.kind === "fiat" ? "NGN" : "USDT") || decimalAmount(verified.amount) !== amounts.payout) throw new PaymentError("Payout confirmation mismatch", 502);
       const status = payoutState(verified.status);

@@ -28,13 +28,15 @@ Deno.serve(async req => {
     const { data: transfer, error } = await admin.from("boundlesspay_transfers").select("*").eq("id", action.transfer_id).single();
     if (error || !transfer || transfer.environment !== c.environment) throw new PaymentError("Payment not found in this environment", 404);
     if (["completed", "failed"].includes(transfer.status)) return json({ status: transfer.status });
-    const path = transfer.kind === "fiat" ? "/payouts" : "/crypto/withdrawals";
+    const isTag = transfer.request_payload?.method === "bpay_tag";
+    const path = isTag ? "/bpay-transfers" : transfer.kind === "fiat" ? "/payouts" : "/crypto/withdrawals";
+    const body = isTag ? { tag: transfer.request_payload.tag, amount: transfer.request_payload.amount, currency: transfer.request_payload.currency, note: transfer.request_payload.note } : transfer.request_payload;
     // Re-submit only the exact stored payload with the original provider idempotency key.
-    const result = transfer.external_id ? await boundlesspay(`${path}/${encodeURIComponent(transfer.external_id)}`, c.environment) : await boundlesspay(path, c.environment, transfer.request_payload, `opoll:${c.environment}:withdraw:${transfer.user_id}:${transfer.idempotency_key}`);
+    const result = transfer.external_id ? await boundlesspay(`${path}/${encodeURIComponent(transfer.external_id)}`, c.environment) : await boundlesspay(path, c.environment, body, `opoll:${c.environment}:withdraw:${transfer.user_id}:${transfer.idempotency_key}`);
     verifyEnvironment(result, c.environment);
     if (typeof result.id !== "string" || decimalAmount(result.amount) !== Number(transfer.payout_amount) || result.currency !== (transfer.kind === "fiat" ? "NGN" : "USDT")) throw new PaymentError("Payment verification mismatch", 409);
     const expected = transfer.request_payload;
-    if (transfer.kind === "fiat" ? result.destination?.account_number !== expected.account_number || result.destination?.bank_code !== expected.bank_code : result.destination?.address?.toLowerCase() !== expected.address?.toLowerCase() || result.destination?.network !== "BSC") throw new PaymentError("Payment destination mismatch", 409);
+    if (isTag ? String(result.tag ?? result.destination?.tag ?? expected.tag).toLowerCase() !== expected.tag : transfer.kind === "fiat" ? result.destination?.account_number !== expected.account_number || result.destination?.bank_code !== expected.bank_code : result.destination?.address?.toLowerCase() !== expected.address?.toLowerCase() || result.destination?.network !== "BSC") throw new PaymentError("Payment destination mismatch", 409);
     const status = payoutState(result.status);
     const { error: saved } = await admin.rpc("boundlesspay_finish_withdrawal", { _transfer_id: transfer.id, _status: status, _external_id: result.id });
     if (saved) throw saved;

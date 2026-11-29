@@ -166,6 +166,9 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
   // Withdrawal-specific state for NGN payouts
   const [withdrawMethod, setWithdrawMethod] = useState<PaymentMethod>("crypto");
   const [bankCode, setBankCode] = useState("044");
+  const [ngnDestination, setNgnDestination] = useState<"bank" | "bpay_tag">("bank");
+  const [bpayTag, setBpayTag] = useState("");
+  const useTag = withdrawMethod === "fiat" && bp.fiatWithdrawal && ngnDestination === "bpay_tag";
   const [accountNumber, setAccountNumber] = useState("");
   const [accountName, setAccountName] = useState("");
   const [accountNameLoading, setAccountNameLoading] = useState(false);
@@ -467,7 +470,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
   const maxAvailable = isDeposit ? MAX_AMOUNT : balance;
   const effectiveMin = isDeposit ? MIN_AMOUNT : (withdrawSettings?.minAmount ?? 5);
   const isValid = numAmount >= effectiveMin && numAmount <= Math.min(MAX_AMOUNT, maxAvailable);
-  const isWithdrawValid = isValid && (withdrawMethod === "fiat"
+  const isWithdrawValid = isValid && (useTag ? /^@?[A-Za-z0-9_.-]{2,40}$/.test(bpayTag.trim()) : withdrawMethod === "fiat"
     ? accountNumber.trim().length >= 10 && accountName.trim().length >= 2 && (!bp.fiatWithdrawal || accountNameResolved)
     : bp.cryptoWithdrawal ? /^0x[0-9a-fA-F]{40}$/.test(walletAddress.trim()) : walletAddress.trim().length >= 10);
 
@@ -646,7 +649,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
         const key = withdrawalKeyRef.current ?? crypto.randomUUID();
         withdrawalKeyRef.current = key;
         const result = await invokeBoundlessPay("boundlesspay-withdraw", { action: "withdraw", kind: withdrawMethod === "fiat" ? "fiat" : "crypto", amount: numAmount, idempotency_key: key,
-          ...(withdrawMethod === "fiat" ? { bank_code: bankCode, account_number: accountNumber.trim() } : { wallet_address: walletAddress.trim() }) });
+          ...(useTag ? { bpay_tag: bpayTag.trim() } : withdrawMethod === "fiat" ? { bank_code: bankCode, account_number: accountNumber.trim() } : { wallet_address: walletAddress.trim() }) });
         if (!result.success) throw new Error("Withdrawal failed; reserved funds have been returned.");
         setWithdrawalPending(result.pending === true);
         setNgnPayoutRate(result.payout_rate ?? null);
@@ -712,7 +715,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
       setErrorMsg(err.message || "Something went wrong");
       setStep("error");
     }
-  }, [numAmount, walletAddress, selectedCrypto, queryClient, withdrawMethod, bankCode, accountNumber, accountName, payoutProvider, bp.fiatWithdrawal, bp.cryptoWithdrawal]);
+  }, [numAmount, walletAddress, selectedCrypto, queryClient, withdrawMethod, bankCode, accountNumber, accountName, payoutProvider, bp.fiatWithdrawal, bp.cryptoWithdrawal, useTag, bpayTag]);
 
   const handleWithdraw = useCallback(async () => {
     // Check if user has security requirements
@@ -1152,8 +1155,26 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
                       </div>
                     )}
 
+                    {!isDeposit && withdrawMethod === "fiat" && bp.fiatWithdrawal && (
+                      <div className="flex gap-2 mb-3">
+                        {(["bank", "bpay_tag"] as const).map((d) => (
+                          <button key={d} type="button" onClick={() => setNgnDestination(d)}
+                            className={`flex-1 py-2 rounded-lg text-xs font-semibold border transition-colors ${ngnDestination === d ? "bg-primary text-primary-foreground border-primary" : "bg-muted/40 text-muted-foreground border-border"}`}>
+                            {d === "bank" ? "Bank account" : "BpayTag"}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {!isDeposit && useTag && (
+                      <div className="mb-5">
+                        <label htmlFor="bpay-tag" className="text-xs text-muted-foreground mb-1.5 block">BpayTag</label>
+                        <input id="bpay-tag" value={bpayTag} onChange={(e) => setBpayTag(e.target.value.replace(/\s/g, ""))} placeholder="@yourtag"
+                          className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-mono" />
+                        <p className="text-[11px] text-muted-foreground mt-1.5">Sent in Naira to a BoundlessPay business or app user. Double-check the tag — payouts can't be reversed.</p>
+                      </div>
+                    )}
                     {/* Bank details for NGN withdrawals */}
-                    {!isDeposit && withdrawMethod === "fiat" && (
+                    {!isDeposit && withdrawMethod === "fiat" && !useTag && (
                       <div className="space-y-3 mb-5">
                         <div>
                           <label className="text-xs text-muted-foreground mb-1.5 block">Bank</label>
@@ -1343,7 +1364,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
                         <div className="flex justify-between text-sm">
                           <span className="text-muted-foreground">Payment Method</span>
                           <span className="font-semibold">
-                            {isDeposit && paymentMethod === "fiat" ? "Fiat (NAIRA)" : !isDeposit && withdrawMethod === "fiat" ? "Bank Transfer (NGN)" : ALL_CRYPTO_OPTIONS.find((c) => c.value === selectedCrypto)?.label}
+                            {isDeposit && paymentMethod === "fiat" ? "Fiat (NAIRA)" : !isDeposit && useTag ? "BpayTag (NGN)" : !isDeposit && withdrawMethod === "fiat" ? "Bank Transfer (NGN)" : ALL_CRYPTO_OPTIONS.find((c) => c.value === selectedCrypto)?.label}
                           </span>
                         </div>
                         {!isDeposit && withdrawMethod === "crypto" && (
@@ -1352,7 +1373,13 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
                             <span className="font-mono text-xs truncate max-w-[180px]">{walletAddress}</span>
                           </div>
                         )}
-                        {!isDeposit && withdrawMethod === "fiat" && (
+                        {!isDeposit && useTag && (
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">To BpayTag</span>
+                            <span className="font-mono text-xs">@{bpayTag.trim().replace(/^@/, "")}</span>
+                          </div>
+                        )}
+                        {!isDeposit && withdrawMethod === "fiat" && !useTag && (
                           <>
                             <div className="flex justify-between text-sm">
                               <span className="text-muted-foreground">Account</span>
