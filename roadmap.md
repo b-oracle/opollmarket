@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Delete the twelve screenshot-matched blocked accounts and add opollz-test.com, maildrop.cc and merrytravelo.com to signup/email-change protection; Gmail remains allowed (58 tests passed).
 - [x] Resolve 30 selected security findings, retain the intentionally public how-to gallery, and update only their scanner statuses; regression tests and signed recording deletion passed.
 - [ ] Resolve the two partner account-creation findings — awaiting approval to require email confirmation before issuing sign-in tokens.
 - [x] Close direct withdrawal injection and prevent refunds/approval without debit evidence.

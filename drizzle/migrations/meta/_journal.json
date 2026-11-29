@@ -113,6 +113,13 @@
       "when": 1795963574416,
       "tag": "0015_verify_selected_security_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795964110978,
+      "tag": "0016_extend_blocked_signup_domains_keep_gmail",
+      "breakpoints": true
     }
   ]
 }

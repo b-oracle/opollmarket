@@ -11,3 +11,12 @@ it("allows legitimate unrelated domains", () => {
   expect(isBlockedEmailDomain("user@gmail.com")).toBe(false);
   expect(isBlockedEmailDomain("user@opoll.org")).toBe(false);
 });
+for (const domain of ["opollz-test.com", "maildrop.cc", "merrytravelo.com"]) it(`blocks screenshot domain ${domain}`, () => {
+  expect(isBlockedEmailDomain(`user@${domain}`)).toBe(true);
+  expect(isBlockedEmailDomain(`USER@SUB.${domain.toUpperCase()}`)).toBe(true);
+  expect(isBlockedEmailDomain(`user@${domain}.safe.test`)).toBe(false);
+});
+it("keeps Gmail allowed despite deleting individual blocked Gmail accounts", () => {
+  expect(isBlockedEmailDomain("ftlqdygchl@gmail.com")).toBe(false);
+  expect(isBlockedEmailDomain("USER@GMAIL.COM")).toBe(false);
+});
