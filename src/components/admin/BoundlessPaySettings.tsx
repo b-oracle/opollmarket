@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Save, RefreshCw, Loader2 } from "lucide-react";
 import { useBoundlessPay } from "@/hooks/useBoundlessPay";
+import { useAuth } from "@/hooks/useAuth";
 import { invokeBoundlessPay } from "@/lib/boundlesspay";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -15,6 +16,12 @@ type Flags = Record<typeof flows[number][0], boolean>;
 export default function BoundlessPaySettings() {
   const { config, isLoading } = useBoundlessPay();
   const qc = useQueryClient();
+  const { isSuperAdmin } = useAuth();
+  const override = async () => {
+    if (!window.confirm("Skip the four test payments and unlock live payments? This is recorded with your account and the time.")) return;
+    setBusy(true);
+    try { const { error } = await supabase.rpc("boundlesspay_owner_override_sandbox"); if (error) throw error; await qc.invalidateQueries({ queryKey: ["boundlesspay-config"] }); toast.success("Testing skipped — live switches unlocked"); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not apply override"); } finally { setBusy(false); }
+  };
   const [environment, setEnvironment] = useState("sandbox");
   const [flags, setFlags] = useState<Flags>({ crypto_deposit: false, fiat_deposit: false, crypto_withdrawal: false, fiat_withdrawal: false });
   const [busy, setBusy] = useState(false);
@@ -34,8 +41,9 @@ export default function BoundlessPaySettings() {
       {environment === "live" && <ul className="text-sm text-muted-foreground space-y-1" aria-label="Live payment verification">
         <li>Connection: {config?.connection_verified ? "Verified" : "Not verified"}</li>
         <li>Signed webhook delivery: {config?.webhook_verified ? "Verified" : "Not verified"}</li>
-        <li>All four sandbox payment flows: {config?.sandbox_verified ? "Verified" : "Not verified"}</li>
+        <li>All four sandbox payment flows: {config?.sandbox_override_at ? `Skipped by owner on ${new Date(config.sandbox_override_at).toLocaleString()}` : config?.sandbox_verified ? "Verified" : "Not verified"}</li>
       </ul>}
+      {environment === "live" && isSuperAdmin && config?.environment === "live" && config.connection_verified && config.webhook_verified && !config.sandbox_verified && <Button variant="destructive" onClick={override} disabled={busy}>Owner override: skip payment tests</Button>}
       <div className="flex flex-wrap gap-2"><Button onClick={save} disabled={busy}><Save className="h-4 w-4 mr-2" />Save payment settings</Button><Button variant="outline" onClick={check} disabled={busy}><RefreshCw className="h-4 w-4 mr-2" />Check BoundlessPay connection</Button></div>
       {connection && <p role="status" className="text-sm">{connection}</p>}
       <BoundlessPayWebhookStatus environment={config?.environment ?? "sandbox"} verified={config?.webhook_verified ?? false} />

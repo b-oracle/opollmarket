@@ -668,6 +668,8 @@ export type Database = {
           fiat_deposit: boolean
           fiat_withdrawal: boolean
           id: boolean
+          sandbox_override_at: string | null
+          sandbox_override_by: string | null
           sandbox_verified: boolean
           updated_at: string
           webhook_verified: boolean
@@ -680,6 +682,8 @@ export type Database = {
           fiat_deposit?: boolean
           fiat_withdrawal?: boolean
           id?: boolean
+          sandbox_override_at?: string | null
+          sandbox_override_by?: string | null
           sandbox_verified?: boolean
           updated_at?: string
           webhook_verified?: boolean
@@ -692,6 +696,8 @@ export type Database = {
           fiat_deposit?: boolean
           fiat_withdrawal?: boolean
           id?: boolean
+          sandbox_override_at?: string | null
+          sandbox_override_by?: string | null
           sandbox_verified?: boolean
           updated_at?: string
           webhook_verified?: boolean
@@ -6393,6 +6399,7 @@ export type Database = {
         Args: { _external_id: string; _status: string; _transfer_id: string }
         Returns: Json
       }
+      boundlesspay_owner_override_sandbox: { Args: never; Returns: undefined }
       boundlesspay_record_webhook_delivery: {
         Args: {
           _environment: string

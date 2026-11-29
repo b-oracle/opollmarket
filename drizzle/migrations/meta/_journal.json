@@ -57,6 +57,13 @@
       "when": 1795938420483,
       "tag": "0007_restrict_boundlesspay_delivery_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795944302172,
+      "tag": "0008_boundlesspay_owner_override",
+      "breakpoints": true
     }
   ]
 }
