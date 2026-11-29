@@ -968,22 +968,14 @@ export default function QuickTrade() {
     // Don't create rounds when market is closed
     if (!isMarketOpen(selectedAsset.assetClass)) return;
 
-    // No active round — create one using a fresh price snapshot for the selected asset
-    const freshPrice = await fetchPriceForAsset(selectedAsset);
-    if (freshPrice == null || !isCurrentRoundRequest()) return;
+    // No active round — ask the server to open one using its own price feed
+    const { data: created, error: createErr } = await supabase.functions.invoke("resolve-quick-round", {
+      body: { action: "create_round", asset: requestAsset, durationSeconds: requestDuration },
+    });
+    const newRound = (created as any)?.round;
 
-    const now = new Date();
-    const locksAt = new Date(now.getTime() + (requestDuration - LOCK_BUFFER) * 1000);
-    const { data: newRound, error: createErr } = await supabase
-      .rpc("create_quick_round", {
-        _asset: requestAsset,
-        _duration_seconds: requestDuration,
-        _open_price: freshPrice,
-        _locks_at: locksAt.toISOString(),
-      });
-
-    if (createErr) {
-      console.error("create_quick_round failed:", createErr);
+    if (createErr || !newRound) {
+      console.error("create round failed:", createErr || (created as any)?.error);
       return;
     }
 
@@ -1272,30 +1264,13 @@ export default function QuickTrade() {
         return;
       }
 
-      // Insert trade
-      const { error: betErr } = await supabase.from("quick_bets").insert({
-        user_id: user.id,
-        round_id: activeRound.id,
-        side,
-        amount: amt,
+      // Place the trade server-side: the stake is debited before the trade is recorded
+      const { data: placed, error: placeErr } = await supabase.functions.invoke("resolve-quick-round", {
+        body: { action: "place", roundId: activeRound.id, side, amount: amt },
       });
-      if (betErr) throw betErr;
-
-      // Deduct balance via service — for now client-side (should be edge function in prod)
-      // We'll use the edge function approach: call resolve-quick-round for deduction
-      // Actually, we need to deduct balance here. Using direct update with RLS won't work.
-      // Use supabase functions to handle this properly.
-      // For MVP: deduct via direct update (balances table has no INSERT/UPDATE for users)
-      // We need an edge function for placing quick bets. For now, let's use the existing place-bet pattern.
-
-      // Workaround: use RPC or a simpler approach — actually balances can't be updated by users.
-      // Let's create the trade and handle deduction in the resolve function by tracking it.
-      // Better approach: deduct via an edge function call.
-
-      // For now, we'll invoke a simple function
-      const { error: deductErr } = await supabase.functions.invoke("resolve-quick-round", {
-        body: { action: "deduct", userId: user.id, amount: amt },
-      });
+      if (placeErr || !(placed as any)?.success) {
+        throw new Error((placed as any)?.error || placeErr?.message || "Could not place trade");
+      }
 
       queryClient.invalidateQueries({ queryKey: ["balance"] });
 

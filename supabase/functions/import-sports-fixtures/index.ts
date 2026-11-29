@@ -1,3 +1,4 @@
+import { authorizeScheduledTask } from "../_shared/scheduledAuth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { getErrorMessage } from "../_shared/errors.ts";
 
@@ -175,6 +176,10 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // Require scheduler, internal, or admin credentials before any work.
+    const denied = await authorizeScheduledTask(req, "import-sports-fixtures", corsHeaders);
+    if (denied) return denied;
 
     // Auth check for manual calls
     const authHeader = req.headers.get("Authorization");

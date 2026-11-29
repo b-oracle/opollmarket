@@ -55,54 +55,17 @@ const BroadcastSpaceModal = ({ open, onClose, spaceId, spaceTitle }: BroadcastSp
     if (!user || !canAfford) return;
     setSending(true);
     try {
-      // Calculate split: bonus first
-      const bonusUse = Math.min(bonusBal, price);
-      const mainUse = price - bonusUse;
-
-      // Debit balance
-      const { data: debitResult } = await supabase.rpc("debit_balance_atomic", {
-        _user_id: user.id,
-        _main_deduct: mainUse,
-        _bonus_deduct: bonusUse,
+      // The server charges the broadcast fee and records the broadcast
+      const { data: result, error: fnError } = await supabase.functions.invoke("send-space-broadcast", {
+        body: { space_id: spaceId },
       });
 
-      const dr = debitResult as any;
-      if (!dr?.success) {
-        toast.error(dr?.error || "Failed to debit balance");
-        setSending(false);
+      if (fnError || (result as any)?.error) {
+        console.error("Broadcast function error:", fnError || (result as any)?.error);
+        toast.error((result as any)?.error || "Broadcast could not be sent");
         return;
       }
-
-      // Insert broadcast record
-      const { data: bc, error: bcError } = await supabase
-        .from("space_broadcasts" as any)
-        .insert({
-          space_id: spaceId,
-          user_id: user.id,
-          amount: price,
-          status: "pending",
-          bonus_amount: bonusUse,
-        } as any)
-        .select("id")
-        .single();
-
-      if (bcError || !bc) {
-        toast.error("Failed to create broadcast record");
-        setSending(false);
-        return;
-      }
-
-      // Invoke edge function
-      const { error: fnError } = await supabase.functions.invoke("send-space-broadcast", {
-        body: { broadcast_id: (bc as any).id, space_id: spaceId },
-      });
-
-      if (fnError) {
-        console.error("Broadcast function error:", fnError);
-        toast.error("Broadcast sent but notification dispatch may be delayed");
-      } else {
-        toast.success("Broadcast sent to all users! 📢");
-      }
+      toast.success("Broadcast sent to all users! 📢");
 
       queryClient.invalidateQueries({ queryKey: ["user-balance"] });
       queryClient.invalidateQueries({ queryKey: ["my-space-broadcasts"] });

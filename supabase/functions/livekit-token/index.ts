@@ -552,7 +552,7 @@ Deno.serve(async (req) => {
     const at = new AccessToken(apiKey, apiSecret, {
       identity: userId,
       name: displayName,
-      ttl: "2h",
+      ttl: "5m", // short join window so revoked invitees cannot rejoin later
       jwtId: `${userId}-${Date.now()}-${crypto.randomUUID()}`,
     });
 

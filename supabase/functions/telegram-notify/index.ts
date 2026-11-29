@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const auth = await verifyInternalOrAdmin(req, { functionName: "telegram-notify", corsHeaders });
+  const auth = await verifyInternalOrAdmin(req, { functionName: "telegram-notify", corsHeaders, allowAdminJwt: false });
   if (!auth.ok) return auth.response!;
 
 

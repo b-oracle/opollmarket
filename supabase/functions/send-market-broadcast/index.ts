@@ -35,10 +35,23 @@ Deno.serve(async (req) => {
       allowUser: async (userId) => {
         const { data: bcast } = await supabase
           .from("market_broadcasts")
-          .select("user_id, status")
+          .select("user_id, status, market_id, amount")
           .eq("id", broadcast_id)
           .maybeSingle();
-        return !!bcast && bcast.user_id === userId;
+        if (!bcast || bcast.user_id !== userId || bcast.market_id !== market_id) return false;
+        if (bcast.status === "active" || bcast.status === "confirmed") return true;
+        if (bcast.status !== "pending") return false;
+        // Pending rows are sendable only with a recorded, confirmed broadcast fee.
+        const { data: fee } = await supabase
+          .from("transactions")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("market_id", market_id)
+          .eq("side", "broadcast_fee")
+          .eq("status", "confirmed")
+          .gte("amount", Number(bcast.amount) || 0)
+          .limit(1);
+        return !!fee && fee.length > 0;
       },
     });
     if (!auth.ok) return auth.response ?? new Response("Unauthorized", { status: 401, headers: corsHeaders });

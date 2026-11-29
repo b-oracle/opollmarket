@@ -21,3 +21,6 @@
 
 - Deposits use one-time BoundlessPay checkout sessions (crypto USDT; bank_transfer temporary Naira account) recorded in boundlesspay_checkouts; webhook credits only after re-fetching the session and matching our stored reference, so amounts cannot be spoofed.
 - BpayTag withdrawals reuse the fiat (NGN) withdrawal flow, stored with request_payload.method="bpay_tag"; only tag/amount/currency/note are sent to /bpay-transfers with the original idempotency key, so no schema change and the same reserve/refund guarantees apply.
+- Paid promotions (boosts, market/space alerts) and Quick Trade rounds/bets are created only server-side after charging; clients have no INSERT on those tables, so nothing activates without payment.
+- Protected profile fields (verification level, KYC status beyond "pending", block state, unlimited markets) and partner rate limits are guarded by triggers; change them only via staff/service paths.
+- Copy trades must bind to a verified recent source trade and dedupe via webhook_event_ledger; never trust client amounts or shares.

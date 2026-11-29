@@ -45,15 +45,30 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (!matchId) {
-      return new Response(JSON.stringify({ error: "matchId is required" }), {
+    const matchIdStr = String(matchId ?? "").trim();
+    if (!/^\d{1,12}$/.test(matchIdStr)) {
+      return new Response(JSON.stringify({ error: "A valid matchId is required" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    // Only fetch scores for matches that back a market on the platform.
+    const lookup = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: linked } = await lookup
+      .from("markets")
+      .select("id")
+      .eq("sport_match_id", matchIdStr)
+      .limit(1);
+    if (!linked || linked.length === 0) {
+      return new Response(JSON.stringify({ error: "Unknown match" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const apiHeaders = { "x-apisports-key": apiKey };
-    const url = `https://${config.host}${config.fixturePath}?${config.idParam}=${matchId}`;
+    const url = `https://${config.host}${config.fixturePath}?${config.idParam}=${matchIdStr}`;
     const resp = await fetch(url, { headers: apiHeaders });
     const data = await resp.json();
     const items = data?.response || [];

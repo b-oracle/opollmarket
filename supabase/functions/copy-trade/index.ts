@@ -33,7 +33,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { trader_user_id, market_id, option_id, side, amount, price, shares, trade_type } = await req.json();
+    const reqBody = await req.json();
+    const { trader_user_id, trade_type } = reqBody;
+    let { market_id, option_id, side, amount, price, shares } = reqBody;
 
     if (!trader_user_id || !trade_type) {
       return new Response(JSON.stringify({ error: "Missing params" }), {
@@ -45,6 +47,83 @@ Deno.serve(async (req) => {
     if (user.id !== trader_user_id) {
       return new Response(JSON.stringify({ error: "Forbidden: caller must be the trader" }), {
         status: 403, headers: corsHeaders,
+      });
+    }
+
+    if (trade_type !== "quick_trade" && trade_type !== "prediction") {
+      return new Response(JSON.stringify({ error: "Invalid trade_type" }), { status: 400, headers: corsHeaders });
+    }
+
+    // Bind the copy to a real, recent trade the trader actually executed; never
+    // trust client-supplied amounts, sides or shares.
+    const sinceIso = new Date(Date.now() - 2 * 60_000).toISOString();
+    let sourceId: string | null = null;
+    if (trade_type === "prediction") {
+      if (!market_id || typeof market_id !== "string") {
+        return new Response(JSON.stringify({ error: "Missing market" }), { status: 400, headers: corsHeaders });
+      }
+      let q = supabase
+        .from("transactions")
+        .select("id, amount, side, option_id, market_id")
+        .eq("user_id", trader_user_id)
+        .eq("type", "buy")
+        .eq("status", "confirmed")
+        .eq("market_id", market_id)
+        .in("side", ["yes", "no"])
+        .gte("created_at", sinceIso)
+        .or("is_copy_trade.is.null,is_copy_trade.eq.false")
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (typeof side === "string") q = q.eq("side", side);
+      const { data: src } = await q;
+      const trade = src?.[0];
+      if (!trade) {
+        return new Response(JSON.stringify({ copied: 0, queued: 0, reason: "no_verified_trade" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      sourceId = `prediction:${trade.id}`;
+      amount = Number(trade.amount);
+      side = trade.side;
+      option_id = trade.option_id;
+      market_id = trade.market_id;
+    } else {
+      let q = supabase
+        .from("quick_bets")
+        .select("id, amount, side")
+        .eq("user_id", trader_user_id)
+        .gte("created_at", sinceIso)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (typeof side === "string") q = q.eq("side", side);
+      const { data: src } = await q;
+      const trade = src?.[0];
+      if (!trade) {
+        return new Response(JSON.stringify({ copied: 0, queued: 0, reason: "no_verified_trade" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      sourceId = `quick_trade:${trade.id}`;
+      amount = Number(trade.amount);
+      side = trade.side;
+      market_id = null;
+      option_id = null;
+    }
+    shares = null;
+    price = null;
+    if (!(amount > 0)) {
+      return new Response(JSON.stringify({ copied: 0, queued: 0 }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Each source trade may be copied once.
+    const { error: dedupeErr } = await supabase
+      .from("webhook_event_ledger")
+      .insert({ provider: "copy_trade_source", event_key: sourceId });
+    if (dedupeErr) {
+      return new Response(JSON.stringify({ copied: 0, queued: 0, reason: "already_copied" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 

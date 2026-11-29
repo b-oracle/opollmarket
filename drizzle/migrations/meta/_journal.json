@@ -120,6 +120,13 @@
       "when": 1795964110978,
       "tag": "0016_extend_blocked_signup_domains_keep_gmail",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795968348084,
+      "tag": "0017_lock_promotions_quick_trade_profile_flags",
+      "breakpoints": true
     }
   ]
 }

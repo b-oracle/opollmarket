@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const auth = await verifyInternalOrAdmin(req, { functionName: "whatsapp-send", corsHeaders });
+  const auth = await verifyInternalOrAdmin(req, { functionName: "whatsapp-send", corsHeaders, allowAdminJwt: false });
   if (!auth.ok) return auth.response!;
 
 

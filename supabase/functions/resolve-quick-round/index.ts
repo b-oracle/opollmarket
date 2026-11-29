@@ -264,93 +264,112 @@ Deno.serve(async (req) => {
   }
 
   const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
-  const isClientDeduct = body.action === "deduct" && body.amount;
+  const action = typeof body.action === "string" ? body.action : null;
   const requestedRoundId = typeof body.roundId === "string" ? body.roundId : null;
-
-  // Cron scans must still use the cron secret, but Quick Trade clients need to
-  // trigger a single due round resolution and authenticated balance deduction.
-  if (!isClientDeduct && !requestedRoundId) {
-    const cronCheck = verifyCronSecret(req, { functionName: "resolve-quick-round", corsHeaders });
-    if (!cronCheck.ok) return cronCheck.response!;
-  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(supabaseUrl, serviceKey);
+  const json = (payload: unknown, status = 200) =>
+    new Response(JSON.stringify(payload), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
+  // Client actions (create round, place trade, trigger a due round) need a real
+  // signed-in user; cron scans need the cron secret.
+  let verifiedUserId: string | null = null;
+  if (action || requestedRoundId) {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
+    const anonClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: { user }, error: authErr } = await anonClient.auth.getUser();
+    if (authErr || !user) return json({ error: "Unauthorized" }, 401);
+    verifiedUserId = user.id;
+  } else {
+    const cronCheck = verifyCronSecret(req, { functionName: "resolve-quick-round", corsHeaders });
+    if (!cronCheck.ok) return cronCheck.response!;
+  }
 
   try {
-    // Handle balance deduction for placing bets
-    if (req.method === "POST") {
-      if (body.action === "deduct" && body.amount) {
-        // SECURITY: Verify the caller's JWT to get the real user ID
-        const authHeader = req.headers.get("Authorization");
-        if (!authHeader?.startsWith("Bearer ")) {
-          return new Response(JSON.stringify({ error: "Unauthorized" }), {
-            status: 401,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-        const anonClient = createClient(
-          supabaseUrl,
-          Deno.env.get("SUPABASE_ANON_KEY")!,
-          { global: { headers: { Authorization: authHeader } } }
-        );
-        const { data: { user: deductUser }, error: deductAuthErr } = await anonClient.auth.getUser();
-        if (deductAuthErr || !deductUser) {
-          return new Response(JSON.stringify({ error: "Unauthorized" }), {
-            status: 401,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-        const verifiedUserId = deductUser.id;
-        const betAmount = Number(body.amount);
-
-        // Validate min/max bet from settings
-        const { data: qtSettings } = await supabase
-          .from("commission_settings")
-          .select("qt_min_bet, qt_max_bet")
-          .limit(1)
-          .single();
-        const qtMinBet = Number(qtSettings?.qt_min_bet) || 1;
-        const qtMaxBet = Number(qtSettings?.qt_max_bet) || 1000;
-
-        if (!betAmount || betAmount < qtMinBet || betAmount > qtMaxBet) {
-          return new Response(JSON.stringify({ error: `Bet must be between $${qtMinBet} and $${qtMaxBet}` }), {
-            status: 400,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-
-        // Rate limit: max 20 QT bets per minute per user
-        const oneMinAgo = new Date(Date.now() - 60_000).toISOString();
-        const { count: recentBets } = await supabase
-          .from("quick_bets")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", verifiedUserId)
-          .gte("created_at", oneMinAgo);
-
-        if ((recentBets ?? 0) >= 20) {
-          return new Response(JSON.stringify({ error: "Too many bets. Please slow down." }), {
-            status: 429,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-
-        const { data: debitResult } = await supabase.rpc("debit_balance_atomic", {
-          _user_id: verifiedUserId,
-          _main_deduct: betAmount,
-        });
-        if (!debitResult?.success) {
-          return new Response(JSON.stringify({ error: debitResult?.error || "Insufficient balance" }), {
-            status: 400,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-        return new Response(JSON.stringify({ success: true }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+    if (action === "create_round" && verifiedUserId) {
+      // The opening price always comes from the server's own price feed.
+      const asset = String(body.asset ?? "").toUpperCase().trim();
+      const duration = Number(body.durationSeconds);
+      if (![60, 180, 300, 900].includes(duration) || !asset || asset.length > 12) {
+        return json({ error: "Invalid round parameters" }, 400);
       }
+      const openPrice = await fetchAssetPrice(asset);
+      if (openPrice == null || !(openPrice > 0)) return json({ error: "Price unavailable" }, 503);
+      const locksAt = new Date(Date.now() + (duration - 10) * 1000).toISOString();
+      const { data: round, error: createErr } = await supabase.rpc("create_quick_round", {
+        _asset: asset,
+        _duration_seconds: duration,
+        _open_price: openPrice,
+        _locks_at: locksAt,
+      });
+      if (createErr) return json({ error: "Could not start round" }, 400);
+      return json({ round });
     }
+
+    if (action === "place" && verifiedUserId) {
+      const betAmount = Number(body.amount);
+      const side = body.side;
+      const roundId = typeof body.roundId === "string" ? body.roundId : "";
+      if (side !== "up" && side !== "down") return json({ error: "Invalid side" }, 400);
+      if (!/^[0-9a-f-]{36}$/i.test(roundId)) return json({ error: "Invalid round" }, 400);
+
+      const { data: blockedRow } = await supabase
+        .from("profiles").select("is_blocked").eq("id", verifiedUserId).maybeSingle();
+      if (blockedRow?.is_blocked) return json({ error: "Account is blocked" }, 403);
+
+      const { data: qtSettings } = await supabase
+        .from("commission_settings").select("qt_min_bet, qt_max_bet").limit(1).single();
+      const qtMinBet = Number(qtSettings?.qt_min_bet) || 1;
+      const qtMaxBet = Number(qtSettings?.qt_max_bet) || 1000;
+      if (!betAmount || betAmount < qtMinBet || betAmount > qtMaxBet) {
+        return json({ error: `Bet must be between $${qtMinBet} and $${qtMaxBet}` }, 400);
+      }
+
+      const { data: round } = await supabase
+        .from("quick_rounds").select("id, status, locks_at").eq("id", roundId).maybeSingle();
+      if (!round || round.status !== "open" || new Date(round.locks_at).getTime() <= Date.now()) {
+        return json({ error: "This round is no longer accepting trades" }, 400);
+      }
+
+      const { count: existing } = await supabase
+        .from("quick_bets").select("id", { count: "exact", head: true })
+        .eq("round_id", roundId).eq("user_id", verifiedUserId);
+      if ((existing ?? 0) > 0) return json({ error: "You already have a trade in this round" }, 400);
+
+      const oneMinAgo = new Date(Date.now() - 60_000).toISOString();
+      const { count: recentBets } = await supabase
+        .from("quick_bets").select("id", { count: "exact", head: true })
+        .eq("user_id", verifiedUserId).gte("created_at", oneMinAgo);
+      if ((recentBets ?? 0) >= 20) return json({ error: "Too many bets. Please slow down." }, 429);
+
+      // Debit first, then record the funded trade.
+      const { data: debitResult } = await supabase.rpc("debit_balance_atomic", {
+        _user_id: verifiedUserId,
+        _main_deduct: betAmount,
+      });
+      if (!debitResult?.success) return json({ error: debitResult?.error || "Insufficient balance" }, 400);
+
+      const { data: bet, error: betErr } = await supabase
+        .from("quick_bets")
+        .insert({ user_id: verifiedUserId, round_id: roundId, side, amount: betAmount })
+        .select("*")
+        .single();
+      if (betErr || !bet) {
+        await creditBalance(supabase, verifiedUserId, betAmount);
+        return json({ error: "Could not place trade" }, 500);
+      }
+      return json({ success: true, bet });
+    }
+
+    if (action) return json({ error: "Unknown action" }, 400);
 
     // 1. Find rounds that are past their deadline and still open/locked
     const deadline = new Date();

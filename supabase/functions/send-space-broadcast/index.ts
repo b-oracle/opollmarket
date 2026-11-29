@@ -14,10 +14,12 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { broadcast_id, space_id } = await req.json();
+    const reqBody = await req.json();
+    let broadcast_id: string | undefined = reqBody?.broadcast_id;
+    const space_id: string | undefined = reqBody?.space_id;
 
-    if (!broadcast_id || !space_id) {
-      return new Response(JSON.stringify({ error: "broadcast_id and space_id required" }), {
+    if (!space_id || typeof space_id !== "string") {
+      return new Response(JSON.stringify({ error: "space_id required" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -28,17 +30,63 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Only the broadcast owner or authorized server/staff may send it.
+    // Internal callers may re-send an existing paid broadcast. Signed-in hosts
+    // can only start a new broadcast, which this function charges for itself.
     const auth = await verifyInternalOrAdmin(req, {
       functionName: "send-space-broadcast",
       corsHeaders,
-      allowUser: async (userId) => {
-        const { data: bcast } = await supabase.from("space_broadcasts")
-          .select("user_id").eq("id", broadcast_id).maybeSingle();
-        return !!bcast && bcast.user_id === userId;
-      },
+      allowAdminJwt: false,
+      allowUser: async () => true,
     });
     if (!auth.ok) return auth.response ?? new Response("Unauthorized", { status: 401, headers: corsHeaders });
+
+    if (auth.userId) {
+      const userId = auth.userId;
+      const { data: hostSpace } = await supabase
+        .from("spaces").select("host_id, status").eq("id", space_id).maybeSingle();
+      if (!hostSpace || hostSpace.host_id !== userId || !["live", "scheduled"].includes(hostSpace.status)) {
+        return new Response(JSON.stringify({ error: "Only the host can broadcast this space" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: priceRow } = await supabase
+        .from("commission_settings").select("broadcast_price").limit(1).maybeSingle();
+      const price = Number(priceRow?.broadcast_price ?? 5) || 5;
+      const { data: bal } = await supabase
+        .from("balances").select("bonus_balance").eq("user_id", userId).eq("currency", "USDT").maybeSingle();
+      const bonusUse = Math.min(Math.max(0, Number(bal?.bonus_balance ?? 0)), price);
+      const mainUse = price - bonusUse;
+      const { data: debit } = await supabase.rpc("debit_balance_atomic", {
+        _user_id: userId,
+        _main_deduct: mainUse,
+        _bonus_deduct: bonusUse,
+      });
+      if (!(debit as any)?.success) {
+        return new Response(JSON.stringify({ error: (debit as any)?.error || "Insufficient balance" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: created, error: createErr } = await supabase
+        .from("space_broadcasts")
+        .insert({ space_id, user_id: userId, amount: price, bonus_amount: bonusUse, status: "pending" })
+        .select("id")
+        .single();
+      if (createErr || !created) {
+        await supabase.rpc("adjust_balance_logged", {
+          _user_id: userId, _delta: mainUse, _bonus_delta: bonusUse, _insurance_delta: 0,
+          _correlation_id: `space_broadcast_create_refund:${space_id}:${Date.now()}`,
+          _source: "space_broadcast_refund", _reason: "Broadcast record could not be created", _actor_id: null,
+        });
+        return new Response(JSON.stringify({ error: "Could not create broadcast" }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      broadcast_id = created.id;
+    } else if (!broadcast_id) {
+      return new Response(JSON.stringify({ error: "broadcast_id required" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Idempotency guard.
     const { data: bcastRow } = await supabase

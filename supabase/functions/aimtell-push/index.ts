@@ -64,6 +64,24 @@ Deno.serve(async (req) => {
     const hasAlias = alias.length > 0;
     const hasUids = Boolean(subscriberUids);
 
+    if (title.length > 120 || body.length > 500 || alias.length > 200) {
+      return new Response(JSON.stringify({ error: "Title, body or alias is too long" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (url) {
+      let parsed: URL | null = null;
+      try { parsed = new URL(url); } catch { parsed = null; }
+      const allowedHosts = new Set(["opoll.org", "www.opoll.org", "opollmarket.com", "www.opollmarket.com", "opollmarket.lovable.app"]);
+      if (!parsed || parsed.protocol !== "https:" || !allowedHosts.has(parsed.hostname)) {
+        return new Response(JSON.stringify({ error: "Link must point to an OPoll page" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
     if (!title) {
       return new Response(JSON.stringify({ error: "title is required" }), {
         status: 400,

@@ -225,12 +225,14 @@ Deno.serve(async (req) => {
     });
   }
 
-  if (req.method === "POST") {
-    const validSig = await verifyTwilioSignature(req);
-    if (!validSig) {
-      console.error("Twilio signature verification failed");
-      return new Response("Forbidden", { status: 403, headers: corsHeaders });
-    }
+  // Commands are only accepted as Twilio-signed POST requests.
+  if (req.method !== "POST") {
+    return new Response("Method not allowed", { status: 405, headers: corsHeaders });
+  }
+  const validSig = await verifyTwilioSignature(req);
+  if (!validSig) {
+    console.error("Twilio signature verification failed");
+    return new Response("Forbidden", { status: 403, headers: corsHeaders });
   }
 
   const supabase = createClient(

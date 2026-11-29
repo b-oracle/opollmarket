@@ -54,28 +54,32 @@ Deno.serve(async (req) => {
     }
 
     const { path } = await req.json();
-    if (!path) {
+    if (typeof path !== "string" || !path || path.length > 512 || path.includes("..")) {
       return new Response(JSON.stringify({ error: "Missing path" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Generate signed URL using service role (bypasses RLS)
+    // Stream the document directly so no reusable link outlives the staff role check.
     const { data, error } = await adminClient.storage
       .from("kyc-documents")
-      .createSignedUrl(path, 300);
+      .download(path);
 
-    if (error || !data?.signedUrl) {
-      console.error("Signed URL error:", error?.message);
-      return new Response(JSON.stringify({ error: "Could not generate URL" }), {
-        status: 500,
+    if (error || !data) {
+      console.error("Document download error:", error?.message);
+      return new Response(JSON.stringify({ error: "Could not load document" }), {
+        status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    return new Response(JSON.stringify({ url: data.signedUrl }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return new Response(data, {
+      headers: {
+        ...corsHeaders,
+        "Content-Type": data.type || "application/octet-stream",
+        "Cache-Control": "no-store, private",
+      },
     });
   } catch (err) {
     console.error("kyc-document-proxy error:", err);

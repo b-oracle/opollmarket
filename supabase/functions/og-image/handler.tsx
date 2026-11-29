@@ -32,7 +32,8 @@ export default async function handler(req: Request) {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  // Public previews use the visitor role so only publicly visible markets render.
+  const serviceRoleKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const client = createClient(supabaseUrl, serviceRoleKey);
 
   const { data: market } = await client

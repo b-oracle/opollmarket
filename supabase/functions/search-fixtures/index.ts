@@ -1,3 +1,4 @@
+import { requireAuthAndRateLimit } from "../_shared/auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { getErrorMessage } from "../_shared/errors.ts";
 
@@ -25,6 +26,10 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Fixture search spends the paid sports-data quota: signed-in, rate-limited callers only.
+  const auth = await requireAuthAndRateLimit(req, { perMinute: 20 });
+  if (!auth.ok) return auth.response;
+
   try {
     const apiKey = Deno.env.get("API_FOOTBALL_KEY");
     if (!apiKey) {
@@ -49,7 +54,7 @@ Deno.serve(async (req) => {
 
     // For football, we can search fixtures directly with team name via team search then fixtures
     // Step 1: Search for teams by name
-    if (!team || team.trim().length < 2) {
+    if (typeof team !== "string" || team.trim().length < 2 || team.trim().length > 60) {
       return new Response(JSON.stringify({ fixtures: [] }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

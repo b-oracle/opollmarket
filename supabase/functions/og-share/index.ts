@@ -30,8 +30,8 @@ Deno.serve(async (req) => {
 
     // Build the redirect URL
     const redirectUrl = ref
-      ? `https://opoll.org/market/${marketId}?ref=${ref}`
-      : `https://opoll.org/market/${marketId}`;
+      ? `https://opoll.org/market/${encodeURIComponent(marketId)}?ref=${encodeURIComponent(ref)}`
+      : `https://opoll.org/market/${encodeURIComponent(marketId)}`;
 
     // For real users (not crawlers), redirect immediately with 302
     if (!isCrawler) {
@@ -43,7 +43,8 @@ Deno.serve(async (req) => {
 
     // For crawlers, serve the OG meta tags
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    // Public previews use the visitor role so only publicly visible markets render.
+  const serviceRoleKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const client = createClient(supabaseUrl, serviceRoleKey);
 
     const { data: market } = await client

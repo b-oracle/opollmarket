@@ -81,12 +81,13 @@ const AdminKyc = () => {
       const { data, error } = await supabase.functions.invoke("kyc-document-proxy", {
         body: { path },
       });
-      if (error || !data?.url) {
-        console.error("KYC proxy error:", error?.message || data?.error);
+      if (error || !(data instanceof Blob)) {
+        console.error("KYC proxy error:", error?.message);
         toast.error("Could not load document — please try again");
         return;
       }
-      setViewingImage(data.url);
+      // Documents are streamed through the staff-only proxy; keep them in memory only.
+      setViewingImage(URL.createObjectURL(data));
     } catch (err) {
       console.error("KYC document load failed:", err);
       toast.error("Could not load document — please try again");

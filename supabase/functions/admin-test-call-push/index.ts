@@ -55,10 +55,11 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const targetUserId = body.target_user_id as string | undefined;
-    if (!targetUserId) {
-      return new Response(JSON.stringify({ error: "target_user_id required" }), {
-        status: 400,
+    // Test calls may only ring the requesting administrator's own devices.
+    const targetUserId = user.id;
+    if (body.target_user_id && body.target_user_id !== user.id) {
+      return new Response(JSON.stringify({ error: "Test calls can only be sent to your own devices" }), {
+        status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -71,7 +72,6 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     const callerName =
-      (body.caller_name as string) ||
       callerProfile?.display_name ||
       "Test Caller";
     const callerAvatar = callerProfile?.avatar_url || "";

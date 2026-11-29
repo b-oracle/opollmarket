@@ -57,6 +57,15 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+    // Blocked accounts cannot trade, even with a still-valid session.
+    const { data: blockState } = await admin
+      .from("profiles").select("is_blocked").eq("id", userId).maybeSingle();
+    if (blockState?.is_blocked) {
+      return new Response(JSON.stringify({ error: "Account is blocked" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Verify market is active
     const { data: market } = await admin
       .from("markets")
