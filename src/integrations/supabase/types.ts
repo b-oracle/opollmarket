@@ -922,6 +922,45 @@ export type Database = {
           },
         ]
       }
+      boundlesspay_webhook_deliveries: {
+        Row: {
+          created_at: string
+          environment: string | null
+          event_id: string | null
+          event_type: string | null
+          event_verified: boolean
+          id: string
+          message: string
+          response_status: number
+          result: string
+          signature_valid: boolean
+        }
+        Insert: {
+          created_at?: string
+          environment?: string | null
+          event_id?: string | null
+          event_type?: string | null
+          event_verified?: boolean
+          id?: string
+          message: string
+          response_status: number
+          result: string
+          signature_valid?: boolean
+        }
+        Update: {
+          created_at?: string
+          environment?: string | null
+          event_id?: string | null
+          event_type?: string | null
+          event_verified?: boolean
+          id?: string
+          message?: string
+          response_status?: number
+          result?: string
+          signature_valid?: boolean
+        }
+        Relationships: []
+      }
       bsc_deposit_addresses: {
         Row: {
           address: string
@@ -6353,6 +6392,19 @@ export type Database = {
       boundlesspay_finish_withdrawal: {
         Args: { _external_id: string; _status: string; _transfer_id: string }
         Returns: Json
+      }
+      boundlesspay_record_webhook_delivery: {
+        Args: {
+          _environment: string
+          _event_id: string
+          _event_type: string
+          _event_verified: boolean
+          _message: string
+          _response_status: number
+          _result: string
+          _signature_valid: boolean
+        }
+        Returns: string
       }
       boundlesspay_reserve_withdrawal: {
         Args: {

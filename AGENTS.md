@@ -6,3 +6,4 @@
 - BoundlessPay provider switches are fail-closed, staff-only in sandbox, and gated by verified live setup; preserve legacy payment code and histories for rollback and old receiving addresses.
 - Treat payment timeouts as unknown, retain the original withdrawal payload and provider idempotency key, and refund only verified terminal failures; this prevents duplicate payouts and refunds.
 - Payment connection checks persist only connectivity for the checked environment; webhook delivery and sandbox-flow verification require independent evidence, preventing untested live activation.
+- Webhook delivery logs store only safe metadata with admin-only reads and service-only writes; verification requires both a valid signature and a provider-confirmed event in the selected environment, independently of deposit processing.

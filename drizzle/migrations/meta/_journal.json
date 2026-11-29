@@ -43,6 +43,20 @@
       "when": 1795851199166,
       "tag": "0005_boundlesspay_atomic_payment_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795938201948,
+      "tag": "0006_boundlesspay_webhook_delivery_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795938420483,
+      "tag": "0007_restrict_boundlesspay_delivery_grants",
+      "breakpoints": true
     }
   ]
 }

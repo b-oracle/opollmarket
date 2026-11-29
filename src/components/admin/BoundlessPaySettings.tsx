@@ -9,6 +9,7 @@ import { useBoundlessPay } from "@/hooks/useBoundlessPay";
 import { invokeBoundlessPay } from "@/lib/boundlesspay";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import BoundlessPayWebhookStatus from "./BoundlessPayWebhookStatus";
 const flows = [["crypto_deposit", "Crypto deposits"], ["fiat_deposit", "Naira deposits"], ["crypto_withdrawal", "Crypto withdrawals"], ["fiat_withdrawal", "Naira withdrawals"]] as const;
 type Flags = Record<typeof flows[number][0], boolean>;
 export default function BoundlessPaySettings() {
@@ -37,6 +38,7 @@ export default function BoundlessPaySettings() {
       </ul>}
       <div className="flex flex-wrap gap-2"><Button onClick={save} disabled={busy}><Save className="h-4 w-4 mr-2" />Save payment settings</Button><Button variant="outline" onClick={check} disabled={busy}><RefreshCw className="h-4 w-4 mr-2" />Check BoundlessPay connection</Button></div>
       {connection && <p role="status" className="text-sm">{connection}</p>}
+      <BoundlessPayWebhookStatus environment={config?.environment ?? "sandbox"} verified={config?.webhook_verified ?? false} />
     </>}
   </section>;
 }
