@@ -6724,6 +6724,10 @@ export type Database = {
             }
             Returns: Json
           }
+      deposit_minimum_met: {
+        Args: { _amount: number; _currency: string }
+        Returns: boolean
+      }
       email_domain_is_blocked: { Args: { _email: string }; Returns: boolean }
       expire_awaiting_topup_deposits: {
         Args: never

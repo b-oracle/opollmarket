@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireSecuritySession } from "../_shared/securitySession.ts";
+import { MIN_DEPOSIT_USD, meetsDepositMinimum } from "../_shared/depositMinimums.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,10 +50,10 @@ Deno.serve(async (req) => {
       .select("deposit_min_amount, deposit_max_amount")
       .limit(1)
       .single();
-    const depositMin = Number(limitsData?.deposit_min_amount) || 1;
+    const depositMin = MIN_DEPOSIT_USD;
     const depositMax = Number(limitsData?.deposit_max_amount) || 50000;
 
-    if (!amount || amount < depositMin || amount > depositMax) {
+    if (!Number.isFinite(amount) || amount < depositMin || amount > depositMax) {
       return new Response(
         JSON.stringify({ error: `Amount must be between $${depositMin} and $${depositMax.toLocaleString()}` }),
         { status: 400, headers: corsHeaders }
@@ -119,6 +120,9 @@ Deno.serve(async (req) => {
       console.warn(`[Flutterwave] Rate fetch failed, using fallback ${configuredFallback}:`, e);
     }
 
+    if (!meetsDepositMinimum(ngnAmount, "NGN")) {
+      return new Response(JSON.stringify({ error: "Minimum Naira deposit is ₦2,000" }), { status: 400, headers: corsHeaders });
+    }
     const flutterwaveKey = Deno.env.get("FLUTTERWAVE_SECRET_KEY");
     if (!flutterwaveKey) {
       return new Response(

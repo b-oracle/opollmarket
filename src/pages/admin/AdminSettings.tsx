@@ -107,7 +107,7 @@ const AdminSettings = () => {
   const [giftFeePercent, setGiftFeePercent] = useState("2");
   const [predictionMinBet, setPredictionMinBet] = useState("1");
   const [predictionMaxBet, setPredictionMaxBet] = useState("10000");
-  const [depositMinAmount, setDepositMinAmount] = useState("1");
+  const [depositMinAmount, setDepositMinAmount] = useState("2");
   const [depositMaxAmount, setDepositMaxAmount] = useState("50000");
   const [pushPromptCooldownDays, setPushPromptCooldownDays] = useState("14");
   const [depositExpiryMinutes, setDepositExpiryMinutes] = useState("60");
@@ -382,7 +382,7 @@ const AdminSettings = () => {
         setGiftFeePercent(String(d.gift_fee_percent ?? 2));
         setPredictionMinBet(String(d.prediction_min_bet ?? 1));
         setPredictionMaxBet(String(d.prediction_max_bet ?? 10000));
-        setDepositMinAmount(String(d.deposit_min_amount ?? 1));
+        setDepositMinAmount(String(d.deposit_min_amount ?? 2));
         setDepositMaxAmount(String(d.deposit_max_amount ?? 50000));
         setPushPromptCooldownDays(String(d.push_prompt_cooldown_days ?? 14));
         setDepositExpiryMinutes(String(d.deposit_expiry_minutes ?? 60));
@@ -453,7 +453,7 @@ const AdminSettings = () => {
   const giftFeePercentNum = parseFloat(giftFeePercent) || 2;
   const predictionMinBetNum = parseFloat(predictionMinBet) || 1;
   const predictionMaxBetNum = parseFloat(predictionMaxBet) || 10000;
-  const depositMinAmountNum = parseFloat(depositMinAmount) || 1;
+  const depositMinAmountNum = Math.max(2, parseFloat(depositMinAmount) || 2);
   const depositMaxAmountNum = parseFloat(depositMaxAmount) || 50000;
   const pushPromptCooldownDaysNum = parseInt(pushPromptCooldownDays) || 14;
   const depositExpiryMinutesNum = parseInt(depositExpiryMinutes) || 60;
@@ -1686,7 +1686,7 @@ const AdminSettings = () => {
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="depositMinAmount" className="text-xs">Deposit Min ($)</Label>
-                    <Input id="depositMinAmount" type="number" min={0} step={1} value={depositMinAmount} onChange={(e) => setDepositMinAmount(e.target.value)} disabled={!canEdit} />
+                    <Input id="depositMinAmount" type="number" min={2} step={1} value={depositMinAmount} onChange={(e) => setDepositMinAmount(e.target.value)} disabled={!canEdit} />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="depositMaxAmount" className="text-xs">Deposit Max ($)</Label>

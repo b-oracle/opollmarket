@@ -7,6 +7,7 @@ import {
   validateFlutterwaveTransfer,
 } from "../_shared/webhookValidation.ts";
 import { errorResponse } from "../_shared/errors.ts";
+import { meetsDepositMinimum } from "../_shared/depositMinimums.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -237,6 +238,10 @@ Deno.serve(async (req) => {
         });
       }
 
+      if (!meetsDepositMinimum(Number(reportedAmount), "NGN")) {
+        await adminClient.from("transactions").update({ status: "partial" }).eq("id", txn.id);
+        return new Response(JSON.stringify({ status: "held_for_review", message: "Minimum Naira deposit is ₦2,000" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
       // ── STEP 1: Credit user balance FIRST (atomic RPC) ──
       const { error: balanceError } = await adminClient.rpc("adjust_balance", {
         _user_id: txn.user_id,

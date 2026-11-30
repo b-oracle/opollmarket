@@ -7,11 +7,19 @@ describe("BoundlessPay money rules", () => {
   it("rejects non-decimal payment amounts", () => { expect(decimalAmount("25.50")).toBe(25.5); for (const value of [25, "0", "-1", "NaN", "1e3"]) expect(() => decimalAmount(value)).toThrow(); });
   it("credits USDT BSC only after settlement", () => { const d = { asset: "USDT", network: "BSC", amount: "25.50", status: "confirmed", settlement: { status: "settled" } }; expect(cryptoDepositAmount(d)).toBe(25.5); expect(() => cryptoDepositAmount({ ...d, settlement: { status: "pending" } })).toThrow(); expect(() => cryptoDepositAmount({ ...d, network: "BASE" })).toThrow(); });
   it("does not interpret pending or unknown payouts as completed", () => { expect(payoutState("processing")).toBe("processing"); expect(payoutState("unknown")).toBe("processing"); expect(payoutState("completed")).toBe("completed"); });
-  it("holds a verified deposit under the $1 minimum unless staff re-checked it", () => {
+  it("rejects deposits below $2 even during staff re-check", () => {
     const profile = { kyc_status: "tier2", is_blocked: false };
     const settings = { deposit_min_amount: 1, deposit_max_amount: 50000 };
     expect(depositRequiresStaffReview(profile, settings, 0.62)).toBe(true);
-    expect(depositRequiresStaffReview(profile, settings, 0.62, true)).toBe(false);
+    expect(depositRequiresStaffReview(profile, settings, 0.62, true)).toBe(true);
+    expect(depositRequiresStaffReview(profile, settings, 1.99)).toBe(true);
+    expect(depositRequiresStaffReview(profile, settings, 2)).toBe(false);
+  });
+  it("uses a ₦2,000 native floor, not a converted $2 floor", () => {
+    const profile = { kyc_status: "tier2", is_blocked: false };
+    const settings = { deposit_min_amount: 2, deposit_max_amount: 50000 };
+    expect(depositRequiresStaffReview(profile, settings, 1.25, true, 1999.99, "NGN")).toBe(true);
+    expect(depositRequiresStaffReview(profile, settings, 1.25, false, 2000, "NGN")).toBe(false);
   });
   it("never lets a staff re-check waive block, KYC, the maximum or a bad amount", () => {
     const settings = { deposit_min_amount: 1, deposit_max_amount: 50000 };

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Enforce currency-specific deposit minimums in payment entry, crediting and deposit forms; deployed, 149 tests passed and live boundary checks verified. Signed-in form verification blocked by account PIN; no funds moved.
 - [x] Delete zzq-probe-7542's blocked account, four leftover attacker bets and the fabricated BTC round; confirmed earnings $5,528.57, losses $596.61 and 1,477 users through signed-in application statistics. Genuine deposits/withdrawals and owner-set display overrides preserved; admin page not visible to the available account.
 - [x] Delete the twelve screenshot-matched blocked accounts and add opollz-test.com, maildrop.cc and merrytravelo.com to signup/email-change protection; Gmail remains allowed (58 tests passed).
 - [x] Resolve 30 selected security findings, retain the intentionally public how-to gallery, and update only their scanner statuses; regression tests and signed recording deletion passed.

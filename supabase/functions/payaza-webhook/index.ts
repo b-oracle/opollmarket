@@ -4,6 +4,7 @@ import { safeEqual, validatePayazaPayload } from "../_shared/webhookValidation.t
 import { errorResponse } from "../_shared/errors.ts";
 import { sendNotificationEmail } from "../_shared/notificationEmail.ts";
 import { adjustBalanceLogged } from "../_shared/balanceLogger.ts";
+import { meetsDepositMinimum } from "../_shared/depositMinimums.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -220,6 +221,10 @@ Deno.serve(async (req) => {
       .maybeSingle();
     const expectedNgn = Number((txMeta as any)?.expected_amount_ngn);
     const reportedNgn = reportedAmount != null ? Number(reportedAmount) : NaN;
+    if (!meetsDepositMinimum(reportedNgn, "NGN")) {
+      await adminClient.from("transactions").update({ status: "partial" }).eq("id", tx.id);
+      return new Response(JSON.stringify({ success: true, message: "Below ₦2,000 minimum; funds held for review" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     // Load admin-configurable deviation thresholds (same table nowpayments uses).
     const DEFAULT_PARTIAL = 0.98;

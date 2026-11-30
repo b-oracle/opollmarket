@@ -1,4 +1,5 @@
 # Architecture rules
+- Deposit currency floors are shared by checkout validation, crediting and form validation; staff re-checks cannot waive them, preventing under-minimum credits.
 - Scheduled writers must validate service, scheduler, or staff credentials before provider calls; ordinary user sessions are insufficient.
 - Spreadsheet exports must neutralize formula prefixes before CSV quoting or HTML escaping; display names and titles are untrusted.
 - Recording deletion must remove the host-owned storage object before clearing its reference; issued playback links must stop working.

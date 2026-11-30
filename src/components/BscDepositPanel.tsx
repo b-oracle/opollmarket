@@ -294,7 +294,7 @@ export default function BscDepositPanel() {
         <Sparkles className="w-4 h-4 mt-0.5 text-primary shrink-0" />
         <div>
           <p className="font-semibold text-foreground">No fees · Auto-credit · ~36s after 12 confirmations</p>
-          <p className="text-muted-foreground mt-0.5">Send <b>USDT or USDC on BNB Smart Chain (BEP20)</b> to the address below. Minimum $1.</p>
+          <p className="text-muted-foreground mt-0.5">Send <b>USDT or USDC on BNB Smart Chain (BEP20)</b> to the address below. Minimum $2. Smaller transfers will not be credited.</p>
         </div>
       </div>
 

@@ -104,7 +104,7 @@ const DepositWithdrawModal = ({ open, onClose, initialTab = "deposit", resumePay
   const { isFeatureEnabled } = useFeatureToggles();
   const { data: commission } = useCommissionSettings();
   const bp = useBoundlessPay();
-  const MIN_AMOUNT = commission?.deposit_min_amount ?? 1;
+  const MIN_AMOUNT = 2;
   const MAX_AMOUNT = commission?.deposit_max_amount ?? 50000;
   const DEPOSIT_EXPIRY_MINUTES = commission?.deposit_expiry_minutes ?? 60;
   const fiatEnabled = bp.fiatDeposit || isFeatureEnabled("fiat_deposit_payaza");

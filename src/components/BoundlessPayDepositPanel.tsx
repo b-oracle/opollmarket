@@ -10,12 +10,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { useBoundlessPay } from "@/hooks/useBoundlessPay";
 import { invokeBoundlessPay } from "@/lib/boundlesspay";
 import { toast } from "sonner";
+import { MIN_DEPOSIT_NGN, MIN_DEPOSIT_USD, meetsDepositMinimum } from "../../supabase/functions/_shared/depositMinimums";
 
 type Checkout = Record<string, any>;
 
 export default function BoundlessPayDepositPanel({ kind }: { kind: "crypto_address" | "naira_va" }) {
   const { config } = useBoundlessPay();
   const isCrypto = kind === "crypto_address";
+  const minimum = isCrypto ? MIN_DEPOSIT_USD : MIN_DEPOSIT_NGN;
   const [amount, setAmount] = useState("");
   const [session, setSession] = useState<Checkout | null>(null);
   const [status, setStatus] = useState<string>("awaiting_payment");
@@ -38,10 +40,10 @@ export default function BoundlessPayDepositPanel({ kind }: { kind: "crypto_addre
   const row = (label: string, value: string) => <div key={label} className="flex items-start gap-2 border-b border-border pb-3"><div className="flex-1 min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-all font-medium">{value}</dd></div><Button size="icon" variant="ghost" aria-label={`Copy ${label.toLowerCase()}`} onClick={() => copy(value)}><Copy className="h-4 w-4" /></Button></div>;
   return <section className="space-y-4 py-2">
     <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{isCrypto ? "USDT · BNB Smart Chain" : "Naira bank transfer"}</h3>{config?.environment === "sandbox" && <Badge variant="secondary">Test only</Badge>}</div>
-    {!session && <form className="space-y-3" onSubmit={e => { e.preventDefault(); if (Number(amount) > 0) create.mutate(); }}>
-      <div className="space-y-1.5"><Label htmlFor="bp-amount">{isCrypto ? "Amount (USD)" : "Amount (₦)"}</Label><Input id="bp-amount" inputMode="decimal" type="number" min="0" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder={isCrypto ? "10.00" : "5000"} /></div>
+    {!session && <form className="space-y-3" onSubmit={e => { e.preventDefault(); if (meetsDepositMinimum(Number(amount), isCrypto ? "USD" : "NGN")) create.mutate(); }}>
+      <div className="space-y-1.5"><Label htmlFor="bp-amount">{isCrypto ? "Amount (USD)" : "Amount (₦)"}</Label><Input id="bp-amount" inputMode="decimal" type="number" min={minimum} step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder={isCrypto ? "10.00" : "5000"} /><p className="text-xs text-muted-foreground">Minimum deposit: {isCrypto ? "$2" : "₦2,000"}</p></div>
       {create.error && <p role="alert" className="text-sm text-destructive flex items-start gap-2"><AlertTriangle className="h-4 w-4 shrink-0" />{create.error.message}</p>}
-      <Button type="submit" className="w-full" disabled={!(Number(amount) > 0) || create.isPending}>{create.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}{isCrypto ? "Get payment address" : "Get account to pay into"}</Button>
+      <Button type="submit" className="w-full" disabled={!meetsDepositMinimum(Number(amount), isCrypto ? "USD" : "NGN") || create.isPending}>{create.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}{isCrypto ? "Get payment address" : "Get account to pay into"}</Button>
       <p className="text-xs text-muted-foreground">{isCrypto ? "A one-time address is created for this deposit. A small network fee is added on top." : "A one-time account is created for this exact amount. It expires in 60 minutes."}</p>
     </form>}
     {session && status === "paid" && <div className="space-y-3 text-center"><p className="font-semibold text-primary">Payment received — your balance has been credited.</p><Button variant="outline" onClick={reset}>New deposit</Button></div>}

@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { logWebhookEvent } from "../_shared/webhookLog.ts";
 import { safeEqual, validateNowPaymentsPayload } from "../_shared/webhookValidation.ts";
 import { sendNotificationEmail } from "../_shared/notificationEmail.ts";
+import { meetsDepositMinimum } from "../_shared/depositMinimums.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -227,6 +228,10 @@ async function handleDeposit(supabase: any, payload: Record<string, unknown>, or
   // outcome_amount = NP-reported net received (can be inflated/deflated for wrong-asset cases).
   const requestedAmount = Number(price_amount) || matchedTx?.amount || 0;
   const netReceived = Number(outcome_amount) || Number(actually_paid) || 0;
+  if (!meetsDepositMinimum(Math.min(Number(requestedAmount), netReceived), "USD")) {
+    if (matchedTx) await supabase.from("transactions").update({ status: "admin_review", received_amount_usd: netReceived, description: "Below $2 deposit minimum; not credited" }).eq("id", matchedTx.id);
+    return;
+  }
 
   // Classify deposit deviation using admin-configurable thresholds
   const payCur = String(pay_currency || "").toLowerCase();

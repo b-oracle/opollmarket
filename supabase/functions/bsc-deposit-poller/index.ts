@@ -3,6 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { verifyCronSecret } from "../_shared/cronAuth.ts";
 import { bscRpc } from "../_shared/bscRpc.ts";
+import { MIN_DEPOSIT_USD } from "../_shared/depositMinimums.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,7 +20,7 @@ const CONFIRMATIONS_REQUIRED = 12;
 const MAX_BLOCKS_PER_RUN = 5000;  // ~4h of BSC per tick; lets the scanner catch up after RPC outages
 const CHUNK_BLOCKS = 500;         // working log-capable fallbacks handle this while bad RPCs fail over
 const MIN_CHUNK_BLOCKS = 1;       // floor when halving on "limit exceeded"
-const MIN_USD = 1;                // ignore dust
+const MIN_USD = MIN_DEPOSIT_USD;   // ignore transfers below the deposit floor
 const MAX_AUTO_CREDIT_USD_FALLBACK = Number(Deno.env.get("BSC_MAX_AUTO_CREDIT_USD") ?? "5000");
 
 async function loadMaxAutoCreditUsd(admin: any): Promise<number> {
