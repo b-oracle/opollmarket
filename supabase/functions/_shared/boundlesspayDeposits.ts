@@ -84,7 +84,7 @@ export function outstandingAmount(value: unknown): number {
   return Number(text);
 }
 
-export async function processCheckoutEvent(admin: ReturnType<typeof adminClient>, event: Record<string, any>) {
+export async function processCheckoutEvent(admin: ReturnType<typeof adminClient>, event: Record<string, any>, staffReviewed = false) {
   const c = await config(admin);
   if (typeof event.resource_id !== "string") throw new PaymentError("Missing checkout evidence", 502);
   const session = await boundlesspay(`/checkout-sessions/${encodeURIComponent(event.resource_id)}`, c.environment);
@@ -111,7 +111,7 @@ export async function processCheckoutEvent(admin: ReturnType<typeof adminClient>
     }
     currency = "NGN";
   }
-  const result = await checkAndCredit(admin, c.environment, event.id, event.type, resource, row.user_id, amount, original, currency, rate);
+  const result = await checkAndCredit(admin, c.environment, event.id, event.type, resource, row.user_id, amount, original, currency, rate, staffReviewed);
   await admin.from("boundlesspay_checkouts").update({ status: "paid", updated_at: new Date().toISOString() }).eq("id", row.id);
   return result;
 }
