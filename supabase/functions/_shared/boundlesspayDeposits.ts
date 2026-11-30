@@ -76,6 +76,14 @@ async function checkAndCredit(admin: ReturnType<typeof adminClient>, environment
 }
 
 // Checkout sessions: re-fetch the session from BoundlessPay and match it to the one we issued before crediting.
+// A fully paid session reports "0"/"0.00" outstanding; decimalAmount rejects zero, so parse non-negative here.
+export function outstandingAmount(value: unknown): number {
+  if (value === undefined || value === null) return 0;
+  const text = typeof value === "number" ? String(value) : value;
+  if (typeof text !== "string" || !/^\d+(\.\d{1,18})?$/.test(text)) throw new PaymentError("Invalid outstanding amount", 502);
+  return Number(text);
+}
+
 export async function processCheckoutEvent(admin: ReturnType<typeof adminClient>, event: Record<string, any>) {
   const c = await config(admin);
   if (typeof event.resource_id !== "string") throw new PaymentError("Missing checkout evidence", 502);
@@ -83,7 +91,7 @@ export async function processCheckoutEvent(admin: ReturnType<typeof adminClient>
   const { data: row, error } = await admin.from("boundlesspay_checkouts").select("*").eq("environment", c.environment).eq("session_id", event.resource_id).single();
   if (error || !row) throw new PaymentError("Checkout not recognised", 409);
   if (session.id !== row.session_id || session.reference !== row.reference || session.method !== row.method) throw new PaymentError("Checkout identity mismatch", 409);
-  if (session.status !== "paid" || decimalAmount(session.amount_outstanding ?? "0") > 0) throw new PaymentError("Checkout has not been fully paid", 409);
+  if (session.status !== "paid" || outstandingAmount(session.amount_outstanding) > 0) throw new PaymentError("Checkout has not been fully paid", 409);
   let amount: number, original: number, rate: number, currency: string;
   const resource = `checkout:${row.session_id}`;
   if (row.method === "crypto") {

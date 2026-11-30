@@ -49,6 +49,7 @@ Deno.serve(async req => {
       response = json({ received: true, ignored: true });
     }
   } catch (error) {
+    console.error(JSON.stringify({ event: "boundlesspay_webhook_failed", event_id: eventId, event_type: eventType, error: error instanceof Error ? error.message : String(error) }));
     response = paymentError(error);
     result = eventVerified ? "processing_failed" : "rejected";
     message = error instanceof PaymentError ? error.message : "Notification could not be processed";

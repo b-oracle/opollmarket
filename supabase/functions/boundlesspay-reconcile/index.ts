@@ -1,9 +1,10 @@
 import { z } from "npm:zod@3";
 import { authenticate, boundlesspay, config, corsHeaders, json, paymentError, PaymentError, verifyEnvironment } from "../_shared/boundlesspay.ts";
 import { decimalAmount, payoutState } from "../_shared/boundlesspayPolicy.ts";
-import { processDepositEvent } from "../_shared/boundlesspayDeposits.ts";
+import { processCheckoutEvent, processDepositEvent } from "../_shared/boundlesspayDeposits.ts";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("event"), event_id: z.string().min(1).max(200) }),
+  z.object({ action: z.literal("checkout_event"), event_id: z.string().min(1).max(200).regex(/^[a-zA-Z0-9_-]+$/) }),
   z.object({ action: z.literal("transfer"), transfer_id: z.string().uuid() }),
   z.object({ action: z.literal("simulate"), kind: z.enum(["fiat", "crypto"]), amount: z.number().positive().max(50000), idempotency_key: z.string().uuid() }),
 ]);
@@ -17,6 +18,12 @@ Deno.serve(async req => {
     const c = await config(admin);
     const action = input.data;
     if (action.action === "event") return json(await processDepositEvent(admin, action.event_id));
+    if (action.action === "checkout_event") {
+      // Re-fetch the provider event; processCheckoutEvent re-verifies the session before crediting (idempotent).
+      const event = await boundlesspay(`/webhook-events/${encodeURIComponent(action.event_id)}`, c.environment);
+      if (event.id !== action.event_id || !["checkout_session.paid", "checkout_session.overpaid"].includes(event.type)) throw new PaymentError("Not a paid checkout event", 409);
+      return json(await processCheckoutEvent(admin, event));
+    }
     if (action.action === "simulate") {
       if (c.environment !== "sandbox") throw new PaymentError("Simulation is only available in sandbox", 403);
       const { data: account, error } = await admin.from("boundlesspay_accounts").select("external_id,customer_id").eq("user_id", user.id).eq("environment", "sandbox").eq("kind", action.kind === "fiat" ? "naira_va" : "crypto_address").single();
