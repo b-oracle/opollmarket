@@ -5,6 +5,7 @@ import { processCheckoutEvent, processDepositEvent } from "../_shared/boundlessp
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("event"), event_id: z.string().min(1).max(200) }),
   z.object({ action: z.literal("checkout_event"), event_id: z.string().min(1).max(200).regex(/^[a-zA-Z0-9_-]+$/) }),
+  z.object({ action: z.literal("checkout"), checkout_id: z.string().uuid() }),
   z.object({ action: z.literal("transfer"), transfer_id: z.string().uuid() }),
   z.object({ action: z.literal("simulate"), kind: z.enum(["fiat", "crypto"]), amount: z.number().positive().max(50000), idempotency_key: z.string().uuid() }),
 ]);
@@ -23,6 +24,13 @@ Deno.serve(async req => {
       const event = await boundlesspay(`/webhook-events/${encodeURIComponent(action.event_id)}`, c.environment);
       if (event.id !== action.event_id || !["checkout_session.paid", "checkout_session.overpaid"].includes(event.type)) throw new PaymentError("Not a paid checkout event", 409);
       return json(await processCheckoutEvent(admin, event));
+    }
+    if (action.action === "checkout") {
+      // Staff re-check: re-fetch the session from BoundlessPay; crediting is keyed on the checkout, so it can never double-credit.
+      const { data: row, error } = await admin.from("boundlesspay_checkouts").select("id,session_id,environment").eq("id", action.checkout_id).single();
+      if (error || !row || row.environment !== c.environment) throw new PaymentError("Checkout not found in this environment", 404);
+      const result = await processCheckoutEvent(admin, { id: `staff_recheck_${row.session_id}`, type: "checkout_session.paid", resource_id: row.session_id });
+      return json({ ...result, message: "Checkout verified as paid and credited" });
     }
     if (action.action === "simulate") {
       if (c.environment !== "sandbox") throw new PaymentError("Simulation is only available in sandbox", 403);
