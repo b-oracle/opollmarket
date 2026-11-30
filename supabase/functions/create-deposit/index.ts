@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { mnemonicToAccount } from "https://esm.sh/viem@2.21.0/accounts";
+import { requireSecuritySession } from "../_shared/securitySession.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,6 +22,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  { const gate = await requireSecuritySession(req); if (gate) return gate; }
 
   try {
     const authHeader = req.headers.get("Authorization");

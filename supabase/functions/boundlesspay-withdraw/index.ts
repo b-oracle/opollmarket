@@ -1,6 +1,7 @@
 import { z } from "npm:zod@3";
 import { authenticate, boundlesspay, config, corsHeaders, json, paymentError, PaymentError, requireFlow, verifyEnvironment } from "../_shared/boundlesspay.ts";
 import { decimalAmount, payoutState, withdrawalAmounts } from "../_shared/boundlesspayPolicy.ts";
+import { requireSecuritySession } from "../_shared/securitySession.ts";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("banks") }),
   z.object({ action: z.literal("resolve"), bank_code: z.string().regex(/^\d{3,12}$/), account_number: z.string().regex(/^\d{10}$/) }),
@@ -13,6 +14,7 @@ export function providerBody(payload: Record<string, any>) {
 }
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  { const gate = await requireSecuritySession(req); if (gate) return gate; }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const { user, admin, staff } = await authenticate(req);

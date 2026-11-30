@@ -1,8 +1,10 @@
 import { z } from "npm:zod@3";
 import { authenticate, boundlesspay, config, corsHeaders, getCustomer, json, paymentError, PaymentError, requireFlow, verifyEnvironment } from "../_shared/boundlesspay.ts";
+import { requireSecuritySession } from "../_shared/securitySession.ts";
 const schema = z.object({ kind: z.enum(["naira_va", "crypto_address"]) });
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  { const gate = await requireSecuritySession(req); if (gate) return gate; }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const { user, admin, staff } = await authenticate(req);

@@ -1,10 +1,12 @@
 import { z } from "npm:zod@3";
 import { authenticate, boundlesspay, config, corsHeaders, json, paymentError, PaymentError, requireFlow } from "../_shared/boundlesspay.ts";
 import { decimalAmount } from "../_shared/boundlesspayPolicy.ts";
+import { requireSecuritySession } from "../_shared/securitySession.ts";
 // One-time BoundlessPay checkout: crypto (USDT) or a temporary Naira account bound to the exact amount.
 const schema = z.object({ method: z.enum(["crypto", "bank_transfer"]), amount: z.number().positive().max(100000000) });
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  { const gate = await requireSecuritySession(req); if (gate) return gate; }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const { user, admin, staff } = await authenticate(req);

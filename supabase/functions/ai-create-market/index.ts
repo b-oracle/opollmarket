@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getErrorMessage } from "../_shared/errors.ts";
 import { requireAuthAndRateLimit } from "../_shared/auth.ts";
+import { requireSecuritySession } from "../_shared/securitySession.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -18,6 +19,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  { const gate = await requireSecuritySession(req); if (gate) return gate; }
 
   // Per-user rate limit (cold-start in-memory) — protects against AI cost abuse.
   const rl = await requireAuthAndRateLimit(req, { perMinute: 6 });

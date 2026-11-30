@@ -27,3 +27,5 @@
 - SECURITY DEFINER trigger guards must decide caller type from `auth.role()` (request JWT), never `current_user`, because definer functions always run as the owner and would skip every check.
 - Email/password sign-ups require a one-time server-issued pass (`signup-ticket`, hashed in service-only `signup_tickets`) enforced by an auth.users BEFORE INSERT trigger, so the region rule cannot be skipped by calling the auth API directly; Google sign-ups are checked on first sign-in by `signup-region-check`.
 - Users may only file identity-verification submissions as pending; approval stays with staff via review-kyc.
+- PIN/2FA is server-enforced per sign-in session: verify-security/setup flows record `security_verified_sessions`; the PostgREST pre-request hook and restrictive RLS on private tables call `security_session_ok()`, and money/private edge functions call `requireSecuritySession`; new private tables or user-callable money functions must join this gate.
+- First-time PIN setup must refuse when a PIN already exists; replacing a PIN requires the old one, so a password alone can never mint a verified session.

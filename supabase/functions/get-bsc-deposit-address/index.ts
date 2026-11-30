@@ -3,6 +3,7 @@
 // user cannot collide on hd_index.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { mnemonicToAccount } from "https://esm.sh/viem@2.21.0/accounts";
+import { requireSecuritySession } from "../_shared/securitySession.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,6 +21,7 @@ function deriveAddress(seed: string, index: number): string {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  { const gate = await requireSecuritySession(req); if (gate) return gate; }
 
   try {
     const seed = Deno.env.get("BSC_DEPOSIT_MASTER_SEED");

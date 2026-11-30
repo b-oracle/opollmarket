@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
+import { markSecuritySessionVerified } from "../_shared/securitySession.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -82,6 +83,20 @@ Deno.serve(async (req) => {
       await adminClient.rpc("record_security_attempt", { _user_id: user.id, _success: true });
     }
 
+    if (action !== "change") {
+      // First-time setup only: an existing PIN may only be replaced via "change" with the old PIN.
+      const { data: existingPin } = await adminClient
+        .from("user_security_settings")
+        .select("pin_hash")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (existingPin?.pin_hash) {
+        return new Response(JSON.stringify({ error: "A PIN is already set. Use change PIN instead." }), {
+          status: 409, headers: corsHeaders,
+        });
+      }
+    }
+
     // Validate PIN format
     if (!pin || !/^\d{6}$/.test(pin)) {
       return new Response(JSON.stringify({ error: "PIN must be exactly 6 digits" }), {
@@ -148,7 +163,9 @@ Deno.serve(async (req) => {
             { onConflict: "user_id" }
           );
         if (!retryErr) {
-          return new Response(JSON.stringify({ success: true }), {
+          await markSecuritySessionVerified(adminClient, user.id, authHeader);
+          await markSecuritySessionVerified(adminClient, user.id, authHeader);
+    return new Response(JSON.stringify({ success: true }), {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
@@ -168,6 +185,7 @@ Deno.serve(async (req) => {
       );
     }
 
+    await markSecuritySessionVerified(adminClient, user.id, authHeader);
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

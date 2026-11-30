@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
 import { TOTP } from "https://esm.sh/otpauth@9.3.6";
+import { markSecuritySessionVerified } from "../_shared/securitySession.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -126,6 +127,7 @@ Deno.serve(async (req) => {
         .from("user_security_settings")
         .update({ last_verified_at: new Date().toISOString() })
         .eq("user_id", user.id);
+      await markSecuritySessionVerified(adminClient, user.id, authHeader);
     }
 
     return new Response(JSON.stringify({ valid }), {

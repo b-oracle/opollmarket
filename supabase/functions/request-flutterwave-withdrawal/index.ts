@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireSecuritySession } from "../_shared/securitySession.ts";
 
 // This function is now a thin redirect to request-payaza-withdrawal which handles
 // both providers with server-side fallback. Keeping this function to avoid breaking
@@ -14,6 +15,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  { const gate = await requireSecuritySession(req); if (gate) return gate; }
 
   try {
     // Forward to the unified NGN withdrawal handler

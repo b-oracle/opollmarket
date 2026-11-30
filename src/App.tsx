@@ -15,7 +15,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { useLocation } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager, useQueryClient } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import ConditionalWagmiProvider from "./components/ConditionalWagmiProvider";
@@ -340,6 +340,31 @@ const LoginSecurityGuard = ({ children }: { children: React.ReactNode }) => {
     } catch {}
   }, []);
 
+  // The server is the authority: if it says this sign-in hasn't passed the PIN/2FA
+  // check (e.g. a new session or one verified before server enforcement), drop the
+  // local "verified" flag so the prompt appears.
+  const [, setServerRecheck] = useState(0);
+  useEffect(() => {
+    if (!userId || isLoginAllowed) return;
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { data, error } = await (supabase.rpc as any)("security_session_ok");
+        if (cancelled || error || data !== false) return;
+        if (localStorage.getItem(`${LOGIN_SECURITY_VERIFIED_KEY}${userId}`)) {
+          localStorage.removeItem(`${LOGIN_SECURITY_VERIFIED_KEY}${userId}`);
+          processedUserRef.current = null;
+          setServerRecheck((n) => n + 1);
+        }
+      } catch {}
+    };
+    check();
+    const onVis = () => { if (document.visibilityState === "visible") check(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { cancelled = true; document.removeEventListener("visibilitychange", onVis); };
+  }, [userId, isLoginAllowed]);
+
   // Skip the DB query if session is already verified via localStorage
   const skipQuery = !userId || (userId ? isSessionVerified(userId) : false);
 
@@ -417,10 +442,13 @@ const LoginSecurityGuard = ({ children }: { children: React.ReactNode }) => {
     processedUserRef.current = userId;
   }, [userId, loading, skipQuery, isLoginAllowed, secLoading, isError, secSettings, markSessionVerified]);
 
+  const queryClient = useQueryClient();
   const handleVerified = useCallback(() => {
     setShowModal(false);
     if (userId) markSessionVerified(userId);
-  }, [userId, markSessionVerified]);
+    // Data requested before the PIN was entered was refused by the server; reload it.
+    queryClient.invalidateQueries();
+  }, [userId, markSessionVerified, queryClient]);
 
   const handleClose = useCallback(async () => {
     setShowModal(false);

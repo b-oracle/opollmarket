@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { TOTP } from "https://esm.sh/otpauth@9.3.6";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
+import { markSecuritySessionVerified, requireSecuritySession } from "../_shared/securitySession.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,10 +43,22 @@ Deno.serve(async (req) => {
     }
 
     const { action, code, verify_pin } = await req.json();
+
     const adminClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+
+    // Once security is set up, changing 2FA needs a sign-in that already passed the PIN/2FA check.
+    const { data: setupState } = await adminClient
+      .from("user_security_settings")
+      .select("security_setup_complete")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (setupState?.security_setup_complete) {
+      const gate = await requireSecuritySession(req);
+      if (gate) return gate;
+    }
 
     if (action === "generate") {
       // Check if TOTP is already enabled — require PIN verification to overwrite
@@ -153,6 +166,7 @@ Deno.serve(async (req) => {
           updated_at: new Date().toISOString(),
         })
         .eq("user_id", user.id);
+      await markSecuritySessionVerified(adminClient, user.id, authHeader);
 
       return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -3881,6 +3881,24 @@ export type Database = {
         }
         Relationships: []
       }
+      security_verified_sessions: {
+        Row: {
+          session_id: string
+          user_id: string
+          verified_at: string
+        }
+        Insert: {
+          session_id: string
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          session_id?: string
+          user_id?: string
+          verified_at?: string
+        }
+        Relationships: []
+      }
       signup_device_fingerprints: {
         Row: {
           created_at: string
@@ -7220,6 +7238,8 @@ export type Database = {
         }[]
       }
       resolve_webhook_failure: { Args: { _id: string }; Returns: boolean }
+      security_pre_request: { Args: never; Returns: undefined }
+      security_session_ok: { Args: never; Returns: boolean }
       sell_update_market_prices: {
         Args: {
           _gross_proceeds: number

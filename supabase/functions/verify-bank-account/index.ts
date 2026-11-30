@@ -1,4 +1,5 @@
 import { requireAuthAndRateLimit } from "../_shared/auth.ts";
+import { requireSecuritySession } from "../_shared/securitySession.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -41,6 +42,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  { const gate = await requireSecuritySession(req); if (gate) return gate; }
 
   const auth = await requireAuthAndRateLimit(req);
   if (!auth.ok) return auth.response;
