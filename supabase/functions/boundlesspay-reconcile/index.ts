@@ -29,7 +29,7 @@ Deno.serve(async req => {
       // Staff re-check (staff review waives only the minimum amount; block, KYC, max and daily limits still apply): re-fetch the session from BoundlessPay; crediting is keyed on the checkout, so it can never double-credit.
       const { data: row, error } = await admin.from("boundlesspay_checkouts").select("id,session_id,environment").eq("id", action.checkout_id).single();
       if (error || !row || row.environment !== c.environment) throw new PaymentError("Checkout not found in this environment", 404);
-      const result = await processCheckoutEvent(admin, { id: `staff_recheck_${row.session_id}`, type: "checkout_session.paid", resource_id: row.session_id });
+      const result = await processCheckoutEvent(admin, { id: `staff_recheck_${row.session_id}`, type: "checkout_session.paid", resource_id: row.session_id }, true);
       return json({ ...result, message: "Checkout verified as paid and credited" });
     }
     if (action.action === "simulate") {

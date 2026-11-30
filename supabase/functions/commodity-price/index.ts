@@ -1,4 +1,4 @@
-import { supportedCrypto, supportedForex } from "../_shared/selectedSecurityPolicy.ts";
+import { priceAssetIsSupported } from "../_shared/selectedSecurityPolicy.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/cronAuth.ts";
 
@@ -208,8 +208,7 @@ Deno.serve(async (req) => {
 
     const normalizedAsset = asset.toUpperCase();
     const forexRequest = isForex || normalizedAsset.includes("/");
-    if ((forexRequest && !supportedForex.has(normalizedAsset)) ||
-        (!forexRequest && body?.type === "crypto" && !supportedCrypto.has(normalizedAsset))) {
+    if (!priceAssetIsSupported(body)) {
       return new Response(JSON.stringify({ error: "Unsupported asset" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

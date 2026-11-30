@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { supabase as client } from "../integrations/supabase/client";
-import { marketSearchPattern } from "../../supabase/functions/_shared/selectedSecurityPolicy";
+import { marketSearchPattern, priceAssetIsSupported } from "../../supabase/functions/_shared/selectedSecurityPolicy";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -14,10 +14,21 @@ for (const endpoint of ["check-sports-scores", "process-notification-emails", "i
   });
 }
 
-it.each([{ type: "crypto", asset: "ARBITRARY_TICKER" }, { type: "forex", asset: "AAA/BBB" }])("rejects unsupported provider symbols: $asset", async body => {
-  const response = await fetch(`${url}/functions/v1/commodity-price`, { method: "POST", headers: publicHeaders, body: JSON.stringify(body) });
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({ error: "Unsupported asset" });
+it.each([{ type: "crypto", asset: "ARBITRARY_TICKER" }, { type: "forex", asset: "AAA/BBB" }])("rejects unsupported provider symbols: $asset", body => {
+  expect(priceAssetIsSupported(body)).toBe(false);
+});
+
+it("accepts only listed symbols and passes commodities through", () => {
+  expect(priceAssetIsSupported({ type: "crypto", asset: "btc" })).toBe(true);
+  expect(priceAssetIsSupported({ type: "forex", asset: "EUR/USD" })).toBe(true);
+  expect(priceAssetIsSupported({ type: "commodity", asset: "GOLD" })).toBe(true);
+  expect(priceAssetIsSupported({ type: "forex", asset: "BTC/USD" })).toBe(false);
+  expect(priceAssetIsSupported({ type: "crypto", asset: "" })).toBe(false);
+});
+
+it("refuses unsigned price lookups", async () => {
+  const response = await fetch(`${url}/functions/v1/commodity-price`, { method: "POST", headers: publicHeaders, body: JSON.stringify({ type: "crypto", asset: "BTC" }) });
+  expect(response.status).toBe(401);
 });
 
 it("denies public liquidity debit and withdrawal claiming", async () => {

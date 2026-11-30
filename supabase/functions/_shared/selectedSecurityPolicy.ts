@@ -29,3 +29,15 @@ export function broadcastDestinationMatches(record: { market_id?: string; space_
 
 export const supportedCrypto = new Set(["BTC", "ETH", "BNB", "SOL", "XRP", "ADA", "DOGE", "MATIC", "AVAX", "DOT", "LINK", "SHIB", "LTC", "TRX", "TON", "PEPE"]);
 export const supportedForex = new Set(["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD", "EUR/GBP"]);
+
+/**
+ * Only listed symbols may reach a paid price provider.
+ * A forex-shaped symbol (or type "forex") must be in the forex list; a type "crypto"
+ * symbol must be in the crypto list. Anything else (commodities, indices) passes through.
+ */
+export function priceAssetIsSupported(body: { type?: unknown; asset?: unknown }): boolean {
+  if (typeof body.asset !== "string" || !body.asset) return false;
+  const normalized = body.asset.toUpperCase();
+  if (body.type === "forex" || normalized.includes("/")) return supportedForex.has(normalized);
+  return body.type !== "crypto" || supportedCrypto.has(normalized);
+}

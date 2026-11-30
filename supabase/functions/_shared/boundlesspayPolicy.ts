@@ -31,6 +31,20 @@ export function cryptoDepositAmount(deposit: Record<string, any>) {
   return decimalAmount(deposit.amount);
 }
 
+// Deposit eligibility rule shared by the automatic webhook path and the staff re-check path.
+// staffReviewed waives ONLY the minimum amount: blocked accounts, missing KYC, the maximum and the daily limit always apply.
+export function depositRequiresStaffReview(
+  profile: { kyc_status: string; is_blocked: boolean },
+  settings: { deposit_min_amount?: number | string; deposit_max_amount?: number | string },
+  amount: number,
+  staffReviewed = false,
+): boolean {
+  if (!Number.isFinite(amount) || amount <= 0) return true;
+  if (profile.is_blocked || !["tier1", "tier2"].includes(profile.kyc_status)) return true;
+  if (!staffReviewed && amount < Number(settings.deposit_min_amount ?? 1)) return true;
+  return amount > Number(settings.deposit_max_amount ?? 50000);
+}
+
 export async function verifyBoundlessPaySignature(raw: string, header: string | null, secret: string, nowSeconds = Date.now() / 1000): Promise<boolean> {
   if (!header || !secret) return false;
   const fields = Object.fromEntries(header.split(",").map(part => part.trim().split("=")));
