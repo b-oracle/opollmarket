@@ -210,12 +210,26 @@ Deno.serve(async (req) => {
     const message = update.message;
     const callback = update.callback_query;
 
+    // Account data is only ever shown in one-to-one chats with the bot.
+    const chatType = (callback?.message?.chat?.type ?? message?.chat?.type) as string | undefined;
+    if (chatType && chatType !== "private") {
+      if (callback) {
+        await tg(token, "answerCallbackQuery", { callback_query_id: callback.id, text: "Please message the bot privately." });
+      } else if (message?.text) {
+        await tg(token, "sendMessage", { chat_id: message.chat.id, text: "For your privacy, OPoll only works in a private chat with the bot." });
+      }
+      return new Response("ok", { headers: corsHeaders });
+    }
+    if (callback && !callback.message?.chat?.type) {
+      return new Response("ok", { headers: corsHeaders });
+    }
+
     if (callback) {
       await handleCallback(token, supabase, callback);
       return new Response("ok", { headers: corsHeaders });
     }
 
-    if (!message?.text) {
+    if (!message?.text || message.chat?.type !== "private") {
       return new Response("ok", { headers: corsHeaders });
     }
 

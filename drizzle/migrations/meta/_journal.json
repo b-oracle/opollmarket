@@ -148,6 +148,13 @@
       "when": 1795973001929,
       "tag": "0020_restrict_stats_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796075555874,
+      "tag": "0021_bind_visible_spaces_to_caller",
+      "breakpoints": true
     }
   ]
 }
