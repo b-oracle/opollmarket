@@ -176,6 +176,20 @@
       "when": 1796077960541,
       "tag": "0024_selected_support_and_market_creation_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796078493771,
+      "tag": "0025_authorize_one_legacy_naira_checkout",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796078568529,
+      "tag": "0026_fail_closed_legacy_checkout_role",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@
 - User direct market inserts are drafts only; publishing uses atomic fee finalization, and the legacy uncharged creation helper is service-only.
 - Partner webhook dispatch and retries require saved market or deposit ownership for each receiving key; unscoped events fail closed to prevent cross-partner disclosure.
 - Support conversation roles require verified author identity; customer-writable message flags never establish staff or AI authorship.
-- Deposit currency floors are shared by checkout validation, crediting and form validation; staff re-checks cannot waive them, preventing under-minimum credits.
+- Deposit currency floors are shared by checkout validation, crediting and form validation; staff review cannot waive them. Owner-approved legacy exceptions must match one immutable checkout/recipient/currency/amount tuple in both processor and database guard and retain the original atomic dedupe key, preventing general waivers and duplicate credits.
 - Scheduled writers must validate service, scheduler, or staff credentials before provider calls; ordinary user sessions are insufficient.
 - Spreadsheet exports must neutralize formula prefixes before CSV quoting or HTML escaping; display names and titles are untrusted.
 - Recording deletion must remove the host-owned storage object before clearing its reference; issued playback links must stop working.

@@ -33,7 +33,7 @@ export function cryptoDepositAmount(deposit: Record<string, any>) {
 }
 
 // Deposit eligibility rule shared by the automatic webhook path and the staff re-check path.
-// Currency minimums apply to every credit, including staff re-checks.
+// Staff review alone cannot waive currency minimums; only the exact owner-approved legacy checkout can.
 export function depositRequiresStaffReview(
   profile: { kyc_status: string; is_blocked: boolean },
   settings: { deposit_min_amount?: number | string; deposit_max_amount?: number | string },
@@ -41,10 +41,11 @@ export function depositRequiresStaffReview(
   _staffReviewed = false,
   original = amount,
   currency = "USD",
+  approvedLegacyCheckout = false,
 ): boolean {
   if (!Number.isFinite(amount) || amount <= 0) return true;
   if (profile.is_blocked || !["tier1", "tier2"].includes(profile.kyc_status)) return true;
-  if (!meetsDepositMinimum(original, currency)) return true;
+  if (!meetsDepositMinimum(original, currency) && !approvedLegacyCheckout) return true;
   return amount > Number(settings.deposit_max_amount ?? 50000);
 }
 

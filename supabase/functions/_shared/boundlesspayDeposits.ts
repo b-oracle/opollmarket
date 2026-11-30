@@ -1,5 +1,6 @@
 import { adminClient, boundlesspay, config, PaymentError, verifyEnvironment } from "./boundlesspay.ts";
 import { cryptoDepositAmount, decimalAmount, depositRequiresStaffReview } from "./boundlesspayPolicy.ts";
+import { isApprovedLegacyCheckout } from "./legacyCheckoutException.ts";
 
 export async function processDepositEvent(admin: ReturnType<typeof adminClient>, eventId: string) {
   const c = await config(admin);
@@ -65,7 +66,8 @@ async function checkAndCredit(admin: ReturnType<typeof adminClient>, environment
   const { data: settings, error: limitsError } = await admin.from("commission_settings").select("deposit_min_amount,deposit_max_amount,kyc_tier1_daily_limit,kyc_tier2_daily_limit").limit(1).single();
   const { data: profile, error: profileError } = await admin.from("profiles").select("kyc_status,is_blocked").eq("id", userId).single();
   if (limitsError || profileError || !settings || !profile) throw new PaymentError("Deposit checks unavailable", 503);
-  if (depositRequiresStaffReview(profile, settings, amount, skipMin, original, currency)) throw new PaymentError("Deposit requires staff review; funds have not been credited", 409);
+  const approvedLegacyCheckout = isApprovedLegacyCheckout(environment, resource, userId, original, currency);
+  if (depositRequiresStaffReview(profile, settings, amount, skipMin, original, currency, approvedLegacyCheckout)) throw new PaymentError("Deposit requires staff review; funds have not been credited", 409);
   const { data: rows, error: totalError } = await admin.from("boundlesspay_events").select("amount_usd,resource_id").eq("user_id", userId).eq("environment", environment).gte("created_at", new Date(Date.now() - 86400000).toISOString());
   if (totalError) throw totalError;
   const total = (rows ?? []).filter(row => row.resource_id !== resource).reduce((sum, row) => sum + Number(row.amount_usd), 0);
