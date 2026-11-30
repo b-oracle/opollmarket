@@ -1,5 +1,6 @@
 import { z } from "npm:zod@3";
 import { authenticate, boundlesspay, config, corsHeaders, json, paymentError, PaymentError, requireFlow } from "../_shared/boundlesspay.ts";
+import { decimalAmount } from "../_shared/boundlesspayPolicy.ts";
 // One-time BoundlessPay checkout: crypto (USDT) or a temporary Naira account bound to the exact amount.
 const schema = z.object({ method: z.enum(["crypto", "bank_transfer"]), amount: z.number().positive().max(100000000) });
 Deno.serve(async req => {
@@ -18,7 +19,14 @@ Deno.serve(async req => {
     const { data: s } = await admin.from("commission_settings").select("deposit_min_amount,deposit_max_amount").limit(1).single();
     const min = Number(s?.deposit_min_amount ?? 1), max = Number(s?.deposit_max_amount ?? 50000);
     if (method === "crypto" && (amount < min || amount > max)) throw new PaymentError(`Deposit between $${min} and $${max}`);
-    if (method === "bank_transfer" && amount < 100) throw new PaymentError("Minimum Naira deposit is ₦100");
+    if (method === "bank_transfer") {
+      // Apply the same USD min/max as crediting does, so a Naira checkout can never be paid but then held for being too small.
+      const quote = await boundlesspay("/rates/USD-NGN", c.environment);
+      const { data: m } = await admin.from("commission_settings").select("naira_rate_markup").limit(1).single();
+      const rate = decimalAmount(String(quote.rate)) * (1 + Number(m?.naira_rate_markup ?? 0) / 100);
+      const minNgn = Math.ceil(min * rate), maxNgn = Math.floor(max * rate);
+      if (amount < Math.max(100, minNgn) || amount > maxNgn) throw new PaymentError(`Naira deposit must be between ₦${Math.max(100, minNgn).toLocaleString()} and ₦${maxNgn.toLocaleString()}`);
+    }
     const environment = c.environment === "live" ? "live" : "sandbox";
     const reference = `OPOLL-${crypto.randomUUID().replace(/-/g, "").slice(0, 20).toUpperCase()}`;
     const body = method === "crypto"
