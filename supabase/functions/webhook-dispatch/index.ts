@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorResponse } from "../_shared/errors.ts";
 import { deliverWebhook, recordAttempt } from "../_shared/webhookDelivery.ts";
+import { partnerMayReceiveEvent } from "../_shared/partnerWebhookPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,10 +31,12 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
     const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsErr } = await userClient.auth.getClaims(token);
+    const { data: userData, error: userErr } = token === serviceKey
+      ? { data: { user: null }, error: null }
+      : await userClient.auth.getUser();
     
     // Allow service_role tokens (no claims needed) or admin users
-    if (claimsErr || !claimsData?.claims) {
+    if (userErr || !userData?.user) {
       // Check if it's a service role call (token matches service key)
       // Service role calls come from other edge functions — they pass the service key as bearer
       if (token !== serviceKey) {
@@ -44,7 +47,7 @@ Deno.serve(async (req) => {
       }
     } else {
       // It's a user token — verify they're an admin
-      const userId = claimsData.claims.sub as string;
+      const userId = userData.user.id;
       const { data: isAdmin } = await admin.rpc("has_role", { _user_id: userId, _role: "admin" });
       const { data: isSuperAdmin } = await admin.rpc("has_role", { _user_id: userId, _role: "super_admin" });
       if (!isAdmin && !isSuperAdmin) {
@@ -55,7 +58,10 @@ Deno.serve(async (req) => {
       }
     }
 
-    const { event_type, market_id, payload } = await req.json();
+    const input = await req.json();
+    const event_type = input.event_type ?? input.event;
+    const market_id = input.market_id;
+    const payload = input.payload ?? input.data;
 
     if (!event_type || typeof event_type !== "string") {
       return new Response(JSON.stringify({ error: "Missing or invalid event_type" }), {
@@ -87,7 +93,7 @@ Deno.serve(async (req) => {
     let dispatched = 0;
 
     for (const key of apiKeys) {
-      if (!key.webhook_url) continue;
+      if (!key.webhook_url || !await partnerMayReceiveEvent(admin, key.id, event_type, webhookPayload)) continue;
 
       // Insert webhook event record
       const { data: eventRecord } = await admin

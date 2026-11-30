@@ -2,6 +2,7 @@ import { authorizeScheduledTask } from "../_shared/scheduledAuth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorResponse } from "../_shared/errors.ts";
 import { deliverWebhook, recordAttempt } from "../_shared/webhookDelivery.ts";
+import { partnerMayReceiveEvent } from "../_shared/partnerWebhookPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -63,6 +64,10 @@ Deno.serve(async (req) => {
         continue;
       }
 
+      if (!await partnerMayReceiveEvent(admin, ev.api_key_id, ev.event_type, ev.payload)) {
+        await admin.from("webhook_events").update({ status: "dead_letter", last_error: "event_not_authorized_for_partner", next_retry_at: null }).eq("id", ev.id);
+        continue;
+      }
       const result = await deliverWebhook({
         webhookUrl: key.webhook_url,
         webhookSecret: key.webhook_secret,

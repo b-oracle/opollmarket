@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getErrorMessage } from "../_shared/errors.ts";
+import { SUPPORT_AI_USER_ID, supportHistoryRole } from "../_shared/supportMessagePolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,7 +9,7 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const AI_BOT_USER_ID = "00000000-0000-0000-0000-000000000001";
+const AI_BOT_USER_ID = SUPPORT_AI_USER_ID;
 
 const CATEGORY_GUIDANCE: Record<string, string> = {
   withdrawal:
@@ -90,13 +91,18 @@ serve(async (req) => {
     // Fetch conversation history
     const { data: msgs } = await supabase
       .from("support_messages")
-      .select("content, is_staff, is_ai, created_at")
+      .select("user_id, content, is_staff, is_ai, created_at")
       .eq("ticket_id", ticket_id)
       .order("created_at", { ascending: true })
       .limit(30);
 
+    const authorIds = [...new Set((msgs || []).map((m: any) => m.user_id))];
+    const { data: authors, error: authorError } = await supabase.from("user_roles")
+      .select("user_id").in("user_id", authorIds).in("role", ["support", "moderator", "admin", "super_admin"]);
+    if (authorError) throw new Error("Support authors could not be verified");
+    const staffIds = new Set<string>((authors || []).map((a: any) => a.user_id));
     const history = (msgs || []).map((m: any) => ({
-      role: m.is_staff || m.is_ai ? "assistant" : "user",
+      role: supportHistoryRole(m, staffIds),
       content: m.content || "(image attachment)",
     }));
 

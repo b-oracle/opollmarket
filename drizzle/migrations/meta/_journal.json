@@ -169,6 +169,13 @@
       "when": 1796077470903,
       "tag": "0023_enforce_deposit_currency_floors",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796077960541,
+      "tag": "0024_selected_support_and_market_creation_guards",
+      "breakpoints": true
     }
   ]
 }
