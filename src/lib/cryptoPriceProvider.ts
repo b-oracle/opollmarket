@@ -101,11 +101,8 @@ async function fetchFromTwelveDataCrypto(sym: string): Promise<number | null> {
   if (!tdSym) return null;
 
   try {
-    const { data, error } = await supabase.functions.invoke("commodity-price", {
-      body: { asset: sym, type: "crypto" },
-    });
-    if (error) return null;
-    const price = Number(data?.price);
+    const price = await fetchProtectedPrice({ asset: sym, type: "crypto" });
+    if (price == null) return null;
     return Number.isFinite(price) ? price : null;
   } catch {
     return null;
@@ -291,48 +288,44 @@ async function bootstrapNonCryptoPrices() {
 }
 
 // ── Direct edge function calls (fallback only) ──
-async function commodityAuthHeaders(): Promise<Record<string, string>> {
-  const { data } = await supabase.auth.getSession();
+async function commodityAuthHeaders(): Promise<Record<string, string> | null> {
+  const { data, error } = await supabase.auth.getSession();
   const token = data.session?.access_token;
+  if (error || !token) return null;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const anon = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (anon) headers.apikey = anon;
-  if (token) headers.Authorization = `Bearer ${token}`;
+  headers.Authorization = `Bearer ${token}`;
   return headers;
 }
 
-async function fetchCommodityPriceDirect(asset: string): Promise<number | null> {
+async function fetchProtectedPrice(body: { asset: string; type?: "crypto" | "forex" }): Promise<number | null> {
   const url = getEdgeFunctionUrl("commodity-price");
   if (!url) return null;
   try {
+    const headers = await commodityAuthHeaders();
+    // Public views use the broadcast cache/free providers, never the protected endpoint.
+    if (!headers) return null;
     const resp = await fetchWithTimeout(url, {
       method: "POST",
-      headers: await commodityAuthHeaders(),
-      body: JSON.stringify({ asset }),
+      headers,
+      body: JSON.stringify(body),
     });
     if (!resp.ok) return null;
     const data = await resp.json();
-    return data?.price ?? null;
+    const price = Number(data?.price);
+    return Number.isFinite(price) && price > 0 ? price : null;
   } catch {
     return null;
   }
 }
 
+async function fetchCommodityPriceDirect(asset: string): Promise<number | null> {
+  return fetchProtectedPrice({ asset });
+}
+
 async function fetchForexPriceDirect(asset: string): Promise<number | null> {
-  const url = getEdgeFunctionUrl("commodity-price");
-  if (!url) return null;
-  try {
-    const resp = await fetchWithTimeout(url, {
-      method: "POST",
-      headers: await commodityAuthHeaders(),
-      body: JSON.stringify({ asset, type: "forex" }),
-    });
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    return data?.price ?? null;
-  } catch {
-    return null;
-  }
+  return fetchProtectedPrice({ asset, type: "forex" });
 }
 
 // ── Unified commodity/forex price fetcher (Realtime-first) ──

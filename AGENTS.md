@@ -1,4 +1,5 @@
 # Architecture rules
+- Client price fallbacks share a session-gated request helper; signed-out views use broadcast caches and free crypto providers without calling the protected commodity endpoint.
 - User direct market inserts are drafts only; publishing uses atomic fee finalization, and the legacy uncharged creation helper is service-only.
 - Partner webhook dispatch and retries require saved market or deposit ownership for each receiving key; unscoped events fail closed to prevent cross-partner disclosure.
 - Support conversation roles require verified author identity; customer-writable message flags never establish staff or AI authorship.
