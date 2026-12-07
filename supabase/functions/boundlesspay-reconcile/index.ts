@@ -51,7 +51,7 @@ Deno.serve(async req => {
     verifyEnvironment(result, c.environment);
     if (typeof result.id !== "string" || decimalAmount(result.amount) !== Number(transfer.payout_amount) || result.currency !== (transfer.kind === "fiat" ? "NGN" : "USDT")) throw new PaymentError("Payment verification mismatch", 409);
     const expected = transfer.request_payload;
-    if (isTag ? String(result.tag ?? result.destination?.tag ?? expected.tag).toLowerCase() !== expected.tag : transfer.kind === "fiat" ? result.destination?.account_number !== expected.account_number || result.destination?.bank_code !== expected.bank_code : result.destination?.address?.toLowerCase() !== expected.address?.toLowerCase() || result.destination?.network !== "BSC") throw new PaymentError("Payment destination mismatch", 409);
+    if (isTag ? String(result.tag ?? result.destination?.tag ?? expected.tag).toLowerCase().replace(/^@/, "") !== String(expected.tag).toLowerCase().replace(/^@/, "") : transfer.kind === "fiat" ? result.destination?.account_number !== expected.account_number || result.destination?.bank_code !== expected.bank_code : result.destination?.address?.toLowerCase() !== expected.address?.toLowerCase() || result.destination?.network !== "BSC") throw new PaymentError("Payment destination mismatch", 409);
     const status = payoutState(result.status);
     const { error: saved } = await admin.rpc("boundlesspay_finish_withdrawal", { _transfer_id: transfer.id, _status: status, _external_id: result.id });
     if (saved) throw saved;

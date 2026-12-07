@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { format } from "date-fns";
 import AdminPagination from "@/components/admin/AdminPagination";
+import { invokeBoundlessPay } from "@/lib/boundlesspay";
 
 const statusColors: Record<string, string> = {
   pending: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20",
@@ -71,8 +72,14 @@ const AdminWithdrawals = () => {
         ? await supabase.rpc("admin_get_profiles_with_email", { _ids: userIds })
         : { data: [] };
       const profileMap = Object.fromEntries((profiles || []).map((p) => [p.id, p]));
+      const wdIds = (data || []).filter((w) => w.status === "pending").map((w) => w.id);
+      const { data: transfers } = wdIds.length
+        ? await supabase.from("boundlesspay_transfers" as any).select("id,withdrawal_request_id,status").in("withdrawal_request_id", wdIds)
+        : { data: [] };
+      const transferMap = Object.fromEntries(((transfers as any[]) || []).map((t) => [t.withdrawal_request_id, t]));
 
       return (data || []).map((w) => ({
+        bp_transfer: transferMap[w.id] as { id: string; status: string } | undefined,
         ...w,
         display_name: profileMap[w.user_id]?.display_name || "Unknown",
         email: profileMap[w.user_id]?.email || "",
@@ -129,8 +136,9 @@ const AdminWithdrawals = () => {
       setTxHashInput("");
       setProcessingId(null);
     },
-    onError: () => {
+    onError: (err: Error) => {
       setProcessingId(null);
+      toast.error(err.message || "Withdrawal could not be processed");
     },
   });
 
@@ -307,7 +315,28 @@ const AdminWithdrawals = () => {
                       ) : "—")}
                     </TableCell>
                     <TableCell className="text-right">
-                      {w.status === "pending" && canEdit && (
+                      {w.status === "pending" && canEdit && w.bp_transfer && (
+                        <button
+                          disabled={processingId === w.id}
+                          onClick={async () => {
+                            setProcessingId(w.id);
+                            try {
+                              const res = await invokeBoundlessPay("boundlesspay-reconcile", { action: "transfer", transfer_id: w.bp_transfer!.id });
+                              toast.success(`BoundlessPay status: ${res.status ?? "checked"}`);
+                              queryClient.invalidateQueries({ queryKey: ["admin_withdrawals"] });
+                            } catch (e: any) {
+                              toast.error(e?.message || "Could not re-check with BoundlessPay");
+                            }
+                            setProcessingId(null);
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
+                          title="Automated BoundlessPay payout — settle it by checking with the provider"
+                        >
+                          {processingId === w.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                          Re-check with BoundlessPay
+                        </button>
+                      )}
+                      {w.status === "pending" && canEdit && !w.bp_transfer && (
                         <div className="flex gap-2 justify-end">
                           <button
                             onClick={() =>
@@ -359,7 +388,7 @@ const AdminWithdrawals = () => {
 
             {showActionModal.action === "approve" && (
               <div className="mb-4">
-                <label className="text-xs text-muted-foreground mb-1 block">Tx Hash (optional)</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Tx Hash (required)</label>
                 <Input
                   value={txHashInput}
                   onChange={(e) => setTxHashInput(e.target.value)}
@@ -404,8 +433,8 @@ const AdminWithdrawals = () => {
                     tx_hash: txHashInput || undefined,
                   })
                 }
-                disabled={processingId === showActionModal.id}
-                className={`flex-1 py-2.5 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 ${
+                disabled={processingId === showActionModal.id || (showActionModal.action === "approve" ? !txHashInput.trim() : !noteInput.trim())}
+                className={`disabled:opacity-50 flex-1 py-2.5 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 ${
                   showActionModal.action === "approve"
                     ? "bg-green-600 hover:bg-green-700"
                     : "bg-destructive hover:bg-destructive/90"
