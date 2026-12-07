@@ -4,7 +4,7 @@ import { paymentEnvironment, type PaymentEnvironment } from "./boundlesspayPolic
 
 export { corsHeaders };
 export class PaymentError extends Error {
-  constructor(message: string, public status = 400) { super(message); }
+  constructor(message: string, public status = 400, public providerCode?: string, public providerStatus?: number) { super(message); }
 }
 export function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -96,7 +96,7 @@ export async function boundlesspay(path: string, environment: string, body?: unk
     if (providerText.includes("bank accounts are issued only after")) specific = "Naira bank transfer deposits are temporarily unavailable while our payment partner completes business verification. Please use USDT for now.";
     else if (providerText.includes("bpaytag")) specific = "BpayTag deposits are temporarily unavailable while our payment partner completes business verification.";
     else if (providerText.includes("verified business") || providerText.includes("identity check")) specific = "This payment option is temporarily unavailable while our payment partner completes business verification.";
-    throw new PaymentError(messages[data?.code] ?? specific ?? "BoundlessPay could not complete this request. Review its payment dashboard.", response.status === 401 || response.status === 403 ? 503 : 502);
+    throw new PaymentError(messages[data?.code] ?? specific ?? "BoundlessPay could not complete this request. Review its payment dashboard.", response.status === 401 || response.status === 403 ? 503 : 502, typeof data?.code === "string" ? data.code : undefined, response.status);
   }
   return data;
 }

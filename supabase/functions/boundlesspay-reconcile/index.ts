@@ -1,6 +1,6 @@
 import { z } from "npm:zod@3";
 import { authenticate, boundlesspay, config, corsHeaders, json, paymentError, PaymentError, verifyEnvironment } from "../_shared/boundlesspay.ts";
-import { decimalAmount, payoutState } from "../_shared/boundlesspayPolicy.ts";
+import { decimalAmount, isTerminalPayoutRefusal, payoutState } from "../_shared/boundlesspayPolicy.ts";
 import { processCheckoutEvent, processDepositEvent } from "../_shared/boundlesspayDeposits.ts";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("event"), event_id: z.string().min(1).max(200) }),
@@ -47,7 +47,18 @@ Deno.serve(async req => {
     const path = isTag ? "/bpay-transfers" : transfer.kind === "fiat" ? "/payouts" : "/crypto/withdrawals";
     const body = isTag ? { tag: transfer.request_payload.tag, amount: transfer.request_payload.amount, currency: transfer.request_payload.currency, note: transfer.request_payload.note } : transfer.request_payload;
     // Re-submit only the exact stored payload with the original provider idempotency key.
-    const result = transfer.external_id ? await boundlesspay(`${path}/${encodeURIComponent(transfer.external_id)}`, c.environment) : await boundlesspay(path, c.environment, body, `opoll:${c.environment}:withdraw:${transfer.user_id}:${transfer.idempotency_key}`);
+    let result: any;
+    try {
+      result = transfer.external_id ? await boundlesspay(`${path}/${encodeURIComponent(transfer.external_id)}`, c.environment) : await boundlesspay(path, c.environment, body, `opoll:${c.environment}:withdraw:${transfer.user_id}:${transfer.idempotency_key}`);
+    } catch (err) {
+      // Provider definitively refused creating this payout: mark failed so the reserved funds are refunded atomically.
+      if (err instanceof PaymentError && isTerminalPayoutRefusal(err.providerCode, err.providerStatus, !!transfer.external_id)) {
+        const { error: failed } = await admin.rpc("boundlesspay_finish_withdrawal", { _transfer_id: transfer.id, _status: "failed", _external_id: null });
+        if (failed) throw failed;
+        return json({ status: "failed", transfer_id: transfer.id, message: "BoundlessPay refused this payout (recipient identity verification required). The withdrawal was rejected and the funds returned to the user's balance." });
+      }
+      throw err;
+    }
     verifyEnvironment(result, c.environment);
     if (typeof result.id !== "string" || decimalAmount(result.amount) !== Number(transfer.payout_amount) || result.currency !== (transfer.kind === "fiat" ? "NGN" : "USDT")) throw new PaymentError("Payment verification mismatch", 409);
     const expected = transfer.request_payload;

@@ -39,3 +39,13 @@ describe("BoundlessPay money rules", () => {
     expect(await verifyBoundlessPaySignature(raw + " ", `t=${timestamp},v1=${hex}`, secret, 1000)).toBe(false);
   });
 });
+import { isTerminalPayoutRefusal } from "../../supabase/functions/_shared/boundlesspayPolicy";
+describe("isTerminalPayoutRefusal", () => {
+  it("treats a compliance refusal of a new payout as terminal", () => expect(isTerminalPayoutRefusal("COMPLIANCE_BLOCKED", 403, false)).toBe(true));
+  it("never refunds once the provider created the payout", () => expect(isTerminalPayoutRefusal("COMPLIANCE_BLOCKED", 403, true)).toBe(false));
+  it("keeps server errors and other codes unknown", () => {
+    expect(isTerminalPayoutRefusal("COMPLIANCE_BLOCKED", 502, false)).toBe(false);
+    expect(isTerminalPayoutRefusal("INSUFFICIENT_BALANCE", 400, false)).toBe(false);
+    expect(isTerminalPayoutRefusal(undefined, 400, false)).toBe(false);
+  });
+});

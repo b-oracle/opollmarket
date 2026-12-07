@@ -60,3 +60,8 @@ export async function verifyBoundlessPaySignature(raw: string, header: string | 
   for (let i = 0; i < signature.length; i++) difference |= signature.charCodeAt(i) ^ fields.v1.toLowerCase().charCodeAt(i);
   return difference === 0;
 }
+// A provider refusal of a new payout is terminal only for codes proving nothing was created; timeouts and 5xx stay unknown.
+const TERMINAL_PAYOUT_REFUSALS = new Set(["COMPLIANCE_BLOCKED"]);
+export function isTerminalPayoutRefusal(code: string | undefined, httpStatus: number | undefined, hadExternalId: boolean) {
+  return !hadExternalId && !!code && TERMINAL_PAYOUT_REFUSALS.has(code) && !!httpStatus && httpStatus >= 400 && httpStatus < 500;
+}
