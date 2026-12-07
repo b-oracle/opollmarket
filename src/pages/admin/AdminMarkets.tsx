@@ -100,7 +100,8 @@ interface MarketStatsData {
 
 const AdminMarkets = () => {
   const { canEdit } = useAdminContext();
-  const { isSuperAdmin, isAdmin, isModerator, user: currentUser } = useAuth();
+  const { isSuperAdmin, isAdmin, isModerator, isSupport, user: currentUser } = useAuth();
+  const canManageMarkets = canEdit || isSupport;
   const navigate = useNavigate();
   const [markets, setMarkets] = useState<MarketRow[]>([]);
   const [pendingMarkets, setPendingMarkets] = useState<MarketRow[]>([]);
@@ -1042,7 +1043,7 @@ const AdminMarkets = () => {
                         )}
                       </td>
                       <td className="p-3">
-                        {canEdit ? (
+                        {canManageMarkets ? (
                         <div className="flex items-center gap-1">
                           {isEditing ? (
                             <>
@@ -1245,7 +1246,7 @@ const AdminMarkets = () => {
                             </div>
 
                             {/* Market Image */}
-                            {isEditing && canEdit ? (
+                            {isEditing && canManageMarkets ? (
                               <div>
                                 <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium mb-1 block">Market Image</label>
                                 <div className="flex items-center gap-3 flex-wrap">

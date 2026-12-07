@@ -20,7 +20,7 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true, roles: ["super_admin", "admin", "moderator"] },
-  { to: "/admin/markets", label: "Markets", icon: ShoppingBag, roles: ["super_admin", "admin", "moderator"] },
+  { to: "/admin/markets", label: "Markets", icon: ShoppingBag, roles: ["super_admin", "admin", "moderator", "support"] },
   { to: "/admin/events", label: "Event Groups", icon: ShoppingBag, roles: ["super_admin", "admin", "moderator"] },
   { to: "/admin/promo-banners", label: "Promo Banners", icon: Megaphone, roles: ["super_admin", "admin", "moderator"] },
   { to: "/admin/spoof-stats", label: "Spoof Stats", icon: TrendingUp, roles: ["super_admin"] },

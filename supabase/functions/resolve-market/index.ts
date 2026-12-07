@@ -81,7 +81,12 @@ async function handleResolve(
 
   console.log("resolve-market: userId", userId, "isAdmin", isAdmin, "isSuperAdmin", isSuperAdmin);
 
-  if (!isAdmin && !isSuperAdmin) {
+  const { data: isSupport } = await adminClient.rpc("has_role", {
+    _user_id: userId,
+    _role: "support",
+  });
+
+  if (!isAdmin && !isSuperAdmin && !isSupport) {
     return new Response(JSON.stringify({ error: "Admin access required" }), {
       status: 403,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

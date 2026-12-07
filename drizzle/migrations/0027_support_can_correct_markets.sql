@@ -1,0 +1,2 @@
+CREATE POLICY "Support can update markets" ON public.markets FOR UPDATE TO authenticated USING (public.has_role(auth.uid(), 'support'::public.app_role)) WITH CHECK (public.has_role(auth.uid(), 'support'::public.app_role));
+CREATE POLICY "Support can update market options" ON public.market_options FOR UPDATE TO authenticated USING (public.has_role(auth.uid(), 'support'::public.app_role)) WITH CHECK (public.has_role(auth.uid(), 'support'::public.app_role));
